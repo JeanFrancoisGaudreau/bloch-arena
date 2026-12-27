@@ -30,6 +30,60 @@ export const computeSignalEfficiency = (
   return Math.max(0.08, Math.min(1.4, (e1 * e2) / 0.42));
 };
 
+/**
+ * Time required to excite and read out a single slice block in multi-slice SE/FSE/IR.
+ * Accounts for TE, RF/gradient overhead, echo-train duration (ETL), and IR inversion wait.
+ */
+export const computeSliceTimeMs = (
+  teMs: number,
+  tiMs: number,
+  etl: number
+): number => {
+  const effectiveEtl = Math.max(1, Math.min(32, Math.round(etl)));
+  const safeTe = Math.max(1, teMs);
+  const irExtra = tiMs > 0 ? 25 + tiMs * 0.1 : 0;
+  return Math.max(25, safeTe + 14 + Math.max(0, effectiveEtl - 1) * 2.5 + irExtra);
+};
+
+/**
+ * Minimum physically achievable TR (ms) for a multi-slice acquisition split across
+ * `concatenations` packages. Rounded up to 10 ms increments for clean clinical display.
+ */
+export const computeMinTrMs = (
+  numSlices: number,
+  concatenations: number,
+  teMs: number,
+  tiMs: number,
+  etl: number
+): number => {
+  const nSlices = Math.max(1, Math.round(numSlices));
+  const nConcat = Math.max(1, Math.min(8, Math.round(concatenations)));
+  const slicesPerConcat = Math.ceil(nSlices / nConcat);
+  const sliceTimeMs = computeSliceTimeMs(teMs, tiMs, etl);
+  const multiSliceMin = slicesPerConcat * sliceTimeMs;
+  const irSingleMin = tiMs > 0 ? tiMs + Math.max(1, teMs) + 30 : 0;
+  const rawMin = Math.max(50, multiSliceMin, irSingleMin);
+  return Math.ceil(rawMin / 10) * 10;
+};
+
+/**
+ * Minimum concatenations (1..8) required so all `numSlices` fit within the given `trMs`.
+ */
+export const computeRequiredConcatForTr = (
+  numSlices: number,
+  trMs: number,
+  teMs: number,
+  tiMs: number,
+  etl: number
+): number => {
+  const sliceTimeMs = computeSliceTimeMs(teMs, tiMs, etl);
+  const maxSlicesPerTr = Math.max(1, Math.floor(Math.max(50, trMs) / sliceTimeMs));
+  return Math.max(
+    1,
+    Math.min(8, Math.ceil(Math.max(1, Math.round(numSlices)) / maxSlicesPerTr))
+  );
+};
+
 export const computeSequenceKPIs = (params: SequenceParams): SequenceKPIs => {
   const {
     geometry,
@@ -63,24 +117,23 @@ export const computeSequenceKPIs = (params: SequenceParams): SequenceKPIs => {
     Math.sqrt(nex * (matrixPhase / 256) * (1 + phaseOversampling)) *
     etlSnrFactor;
 
-  const sigEff = computeSignalEfficiency(trMs, teMs, tiMs);
-  const snrRel = geomSnr * sigEff;
-
-  // Minimum physically required concatenations from TR slice timing budget
-  const useIr = tiMs > 0;
-  const sliceTimeMs = Math.max(
-    25,
-    teMs + 14 + effectiveEtl * 2.5 + (useIr ? tiMs * 0.32 : 0)
-  );
-  const maxSlicesPerTr = Math.max(1, Math.floor(trMs / sliceTimeMs));
-  const minRequiredConcat = Math.max(1, Math.ceil(geometry.numSlices / maxSlicesPerTr));
+  // Multi-slice minimum TR & concatenation timing budget
   const requestedConcat = Math.max(1, Math.min(8, Math.round(concatenations)));
+  const sliceTimeMs = computeSliceTimeMs(teMs, tiMs, effectiveEtl);
+  const minTrMs = computeMinTrMs(geometry.numSlices, requestedConcat, teMs, tiMs, effectiveEtl);
+  const effectiveTrMs = Math.max(trMs, minTrMs);
+  const slicesPerConcat = Math.ceil(Math.max(1, geometry.numSlices) / requestedConcat);
+  const maxSlicesPerTr = Math.max(1, Math.floor(effectiveTrMs / sliceTimeMs));
+  const minRequiredConcat = Math.max(1, Math.ceil(geometry.numSlices / maxSlicesPerTr));
   const effectiveConcat = Math.max(requestedConcat, minRequiredConcat);
+
+  const sigEff = computeSignalEfficiency(effectiveTrMs, teMs, tiMs);
+  const snrRel = geomSnr * sigEff;
 
   const peSteps = matrixPhase * (1 + phaseOversampling);
   const shots = Math.ceil(peSteps / effectiveEtl);
   // Strictly linear NEX scaling: doubling NEX exactly doubles Scan Time while SNR scales as sqrt(NEX)
-  const scanTimeSeconds = shots * nex * effectiveConcat * (trMs / 1000);
+  const scanTimeSeconds = shots * nex * effectiveConcat * (effectiveTrMs / 1000);
 
   return {
     matrixRead,
@@ -99,12 +152,16 @@ export const computeSequenceKPIs = (params: SequenceParams): SequenceKPIs => {
     isNexDiminishingReturns: nex >= NEX_DIMINISHING_RETURNS,
     scanTimeSeconds,
     scanTimeFormatted: formatScanTime(scanTimeSeconds),
-    trMs,
+    trMs: effectiveTrMs,
     teMs,
     tiMs,
     etl: effectiveEtl,
     concatenations: requestedConcat,
     minRequiredConcat,
     effectiveConcat,
+    sliceTimeMs,
+    minTrMs,
+    slicesPerConcat,
+    maxSlicesPerTr,
   };
 };

@@ -19,7 +19,6 @@ import {
 type DragMode =
   | { kind: 'translate'; startClientX: number; startClientY: number; startCenter: [number, number, number] }
   | { kind: 'rotate'; startAngleRad: number; startGeom: ReturnType<typeof usePlanningStore.getState>['activeParams']['geometry'] }
-  | { kind: 'fovU'; sign: 1 | -1; startClientX: number; startClientY: number; startFovRead: number }
   | { kind: 'pan'; startClientX: number; startClientY: number; startPanX: number; startPanY: number }
   | { kind: 'wl'; startClientX: number; startClientY: number; startW: number; startL: number };
 
@@ -31,6 +30,7 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 400, h: 300 });
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isHoveringBoxLine, setIsHoveringBoxLine] = useState(false);
   const [panTool, setPanTool] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const dragRef = useRef<DragMode | null>(null);
@@ -230,13 +230,6 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
       setActiveAngleHint({ viewportId, angleDeg: Math.round(((deltaAngle * 180) / Math.PI) * 10) / 10 });
       return;
     }
-    if (d.kind === 'fovU' && overlay) {
-      // Only ever edits FOV Read (FOV Phase is strictly numeric on the bottom panel!)
-      const dxMm = (e.clientX - d.startClientX) / tf.pxPerMm;
-      const dyMm = (e.clientY - d.startClientY) / tf.pxPerMm;
-      const projMm = (dxMm * overlay.boxAxisU.x + dyMm * overlay.boxAxisU.y) * d.sign * 2;
-      updateGeometry({ fovRead: Math.round(Math.max(60, Math.min(500, d.startFovRead + projMm))) });
-    }
   };
 
   const endDrag = () => {
@@ -244,29 +237,17 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
     setActiveAngleHint(null);
   };
 
-  const buildCenterTicks = (ov: NonNullable<typeof overlay>) => {
-    if (!showBoxView || ov.mode !== 'through-plane') return [];
-    const innerFrac = 0.78;
-    const leftOuter = toScreen({
+  const buildCenterLine = (ov: NonNullable<typeof overlay>) => {
+    if (!showBoxView || ov.mode !== 'through-plane') return null;
+    const a = toScreen({
       x: ov.center.x - ov.boxAxisU.x * ov.boxHalfU,
       y: ov.center.y - ov.boxAxisU.y * ov.boxHalfU,
     });
-    const leftInner = toScreen({
-      x: ov.center.x - ov.boxAxisU.x * (ov.boxHalfU * innerFrac),
-      y: ov.center.y - ov.boxAxisU.y * (ov.boxHalfU * innerFrac),
-    });
-    const rightOuter = toScreen({
+    const b = toScreen({
       x: ov.center.x + ov.boxAxisU.x * ov.boxHalfU,
       y: ov.center.y + ov.boxAxisU.y * ov.boxHalfU,
     });
-    const rightInner = toScreen({
-      x: ov.center.x + ov.boxAxisU.x * (ov.boxHalfU * innerFrac),
-      y: ov.center.y + ov.boxAxisU.y * (ov.boxHalfU * innerFrac),
-    });
-    return [
-      { key: 'left', a: leftOuter, b: leftInner },
-      { key: 'right', a: rightOuter, b: rightInner },
-    ];
+    return { a, b };
   };
 
   const buildBottomPeIndicator = (ov: NonNullable<typeof overlay>, pts: Array<{ x: number; y: number }>, cPx: { x: number; y: number }) => {
@@ -302,20 +283,8 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
   const boxPolyStr = boxPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const centerPx = overlay ? toScreen(overlay.center) : { x: 0, y: 0 };
 
-  // ONLY render FOV Read handles when resizing axis maps to Read (never FOV Phase!)
-  const fovUHandlePos =
-    overlay && overlay.uAlignWithBoxU
-      ? ([1, -1] as const).map((sign) => ({
-          sign,
-          pt: toScreen({
-            x: overlay.center.x + overlay.boxAxisU.x * overlay.boxHalfU * sign,
-            y: overlay.center.y + overlay.boxAxisU.y * overlay.boxHalfU * sign,
-          }),
-        }))
-      : [];
-
-  const boxViewCenterTicks = useMemo(
-    () => (overlay ? buildCenterTicks(overlay) : []),
+  const boxViewCenterLine = useMemo(
+    () => (overlay ? buildCenterLine(overlay) : null),
     [showBoxView, overlay, tf]
   );
 
@@ -328,8 +297,8 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
   const redBoxPts = redOverlay ? redOverlay.boxCorners.map(toScreen) : [];
   const redBoxPolyStr = redBoxPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const redCenterPx = redOverlay ? toScreen(redOverlay.center) : { x: 0, y: 0 };
-  const redCenterTicks = useMemo(
-    () => (redOverlay ? buildCenterTicks(redOverlay) : []),
+  const redCenterLine = useMemo(
+    () => (redOverlay ? buildCenterLine(redOverlay) : null),
     [showBoxView, redOverlay, tf]
   );
   const redPeIndicator = useMemo(
@@ -505,17 +474,27 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
           {redOverlay && (
             <g opacity={redOverlay.intersectsPlane ? 0.95 : 0.45} className="pointer-events-none">
               {showBoxView ? (
-                redCenterTicks.map((tick) => (
-                  <line
-                    key={`red-${tick.key}`}
-                    x1={tick.a.x}
-                    y1={tick.a.y}
-                    x2={tick.b.x}
-                    y2={tick.b.y}
-                    stroke="#ef4444"
-                    strokeWidth={1.7}
-                  />
-                ))
+                redCenterLine && (
+                  <g>
+                    <line
+                      x1={redCenterLine.a.x}
+                      y1={redCenterLine.a.y}
+                      x2={redCenterLine.b.x}
+                      y2={redCenterLine.b.y}
+                      stroke="#05070c"
+                      strokeWidth={3.8}
+                      strokeOpacity={0.7}
+                    />
+                    <line
+                      x1={redCenterLine.a.x}
+                      y1={redCenterLine.a.y}
+                      x2={redCenterLine.b.x}
+                      y2={redCenterLine.b.y}
+                      stroke="#f87171"
+                      strokeWidth={2.1}
+                    />
+                  </g>
+                )
               ) : (
                 redOverlay.sliceLines.map((sl) => {
                   const a = toScreen(sl.seg.a);
@@ -588,18 +567,28 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
               ))}
 
               {showBoxView ? (
-                boxViewCenterTicks.map((tick) => (
-                  <line
-                    key={tick.key}
-                    x1={tick.a.x}
-                    y1={tick.a.y}
-                    x2={tick.b.x}
-                    y2={tick.b.y}
-                    stroke="#fbbf24"
-                    strokeWidth={1.6}
-                    className="pointer-events-none"
-                  />
-                ))
+                boxViewCenterLine && (
+                  <g className="pointer-events-none">
+                    <line
+                      x1={boxViewCenterLine.a.x}
+                      y1={boxViewCenterLine.a.y}
+                      x2={boxViewCenterLine.b.x}
+                      y2={boxViewCenterLine.b.y}
+                      stroke="#05070c"
+                      strokeWidth={4.2}
+                      strokeOpacity={0.78}
+                    />
+                    <line
+                      data-testid={`box-view-center-line-${viewportId}`}
+                      x1={boxViewCenterLine.a.x}
+                      y1={boxViewCenterLine.a.y}
+                      x2={boxViewCenterLine.b.x}
+                      y2={boxViewCenterLine.b.y}
+                      stroke="#fde047"
+                      strokeWidth={isHoveringBoxLine ? 2.7 : 2.3}
+                    />
+                  </g>
+                )
               ) : (
                 overlay.sliceLines.map((sl) => {
                   const a = toScreen(sl.seg.a);
@@ -627,11 +616,55 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
               <polygon
                 points={boxPolyStr}
                 fill="none"
-                stroke="#f59e0b"
-                strokeWidth={overlay.intersectsPlane ? 1.6 : 1.1}
+                stroke={isHoveringBoxLine ? '#fcd34d' : '#f59e0b'}
+                strokeWidth={isHoveringBoxLine ? 2.2 : overlay.intersectsPlane ? 1.6 : 1.1}
                 strokeDasharray={overlay.intersectsPlane ? undefined : '5 4'}
                 className="pointer-events-none"
               />
+
+              {/* Wide transparent hit-target on all 4 box edges so hovering/dragging any line moves the box */}
+              <polygon
+                points={boxPolyStr}
+                fill="none"
+                stroke="transparent"
+                strokeWidth={14}
+                pointerEvents="stroke"
+                className="cursor-move"
+                onPointerEnter={() => setIsHoveringBoxLine(true)}
+                onPointerLeave={() => setIsHoveringBoxLine(false)}
+                onPointerDown={(e) =>
+                  beginDrag(e, {
+                    kind: 'translate',
+                    startClientX: e.clientX,
+                    startClientY: e.clientY,
+                    startCenter: [...activeParams.geometry.center] as [number, number, number],
+                  })
+                }
+              />
+
+              {/* Center-line hit-target in Box View so dragging the center line also moves the box */}
+              {showBoxView && boxViewCenterLine && (
+                <line
+                  x1={boxViewCenterLine.a.x}
+                  y1={boxViewCenterLine.a.y}
+                  x2={boxViewCenterLine.b.x}
+                  y2={boxViewCenterLine.b.y}
+                  stroke="transparent"
+                  strokeWidth={12}
+                  pointerEvents="stroke"
+                  className="cursor-move"
+                  onPointerEnter={() => setIsHoveringBoxLine(true)}
+                  onPointerLeave={() => setIsHoveringBoxLine(false)}
+                  onPointerDown={(e) =>
+                    beginDrag(e, {
+                      kind: 'translate',
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      startCenter: [...activeParams.geometry.center] as [number, number, number],
+                    })
+                  }
+                />
+              )}
 
               {/* Compact Blue Phase-Encoding (PE) Bidirectional Arrows at BOTTOM */}
               {peBottomIndicator && (
@@ -715,25 +748,6 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                </g>
-              ))}
-
-              {/* FOV Read Side Handles ONLY (FOV Phase resizing removed from box per user request!) */}
-              {fovUHandlePos.map(({ sign, pt }) => (
-                <g
-                  key={`fovu-${sign}`}
-                  onPointerDown={(e) =>
-                    beginDrag(e, {
-                      kind: 'fovU',
-                      sign,
-                      startClientX: e.clientX,
-                      startClientY: e.clientY,
-                      startFovRead: activeParams.geometry.fovRead,
-                    })
-                  }
-                  className="cursor-ew-resize"
-                >
-                  <rect x={pt.x - 3.5} y={pt.y - 7} width={7} height={14} rx={2} fill="#22d3ee" stroke="#0b0f17" strokeWidth={1} />
                 </g>
               ))}
             </g>

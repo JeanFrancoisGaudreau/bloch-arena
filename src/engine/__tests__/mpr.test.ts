@@ -13,8 +13,14 @@ import {
   projectSequenceOntoViewport,
   rotateGeometryAroundAxis,
 } from '../geometry';
-import { computeSequenceKPIs, NEX_DIMINISHING_RETURNS } from '../kpis';
+import {
+  computeMinTrMs,
+  computeRequiredConcatForTr,
+  computeSequenceKPIs,
+  NEX_DIMINISHING_RETURNS,
+} from '../kpis';
 import { areSequenceParamsUnchanged } from '../../store/useExamStore';
+import { usePlanningStore } from '../../store/usePlanningStore';
 import { resliceStack } from '../reslicer';
 import { cross, dot, length, normalize } from '../vec3';
 
@@ -302,5 +308,53 @@ describe('Reslicer, NEX, ETL & Concat', () => {
     expect(t1Out.data[2]).toBeGreaterThan(t1Out.data[1]);
     expect(t2Out.data[1]).toBeGreaterThan(t2Out.data[0] * 2);
     expect(stirOut.data[1]).toBeGreaterThan(stirOut.data[2] * 3);
+  });
+
+  it('enforces multi-slice minimum TR and synchronizes Concat with TR', () => {
+    // computeMinTrMs scales up with slices and down with concatenations
+    const min20c1 = computeMinTrMs(20, 1, 12, 0, 1);
+    const min30c1 = computeMinTrMs(30, 1, 12, 0, 1);
+    const min30c2 = computeMinTrMs(30, 2, 12, 0, 1);
+    expect(min30c1).toBeGreaterThan(min20c1);
+    expect(min30c1).toBe(780); // 30 * (12+14) = 780 ms
+    expect(min30c2).toBe(390); // 15 * 26 = 390 ms
+
+    // IR sequences enforce minTrMs >= tiMs + teMs + 30
+    const irMin = computeMinTrMs(1, 1, 105, 2300, 16);
+    expect(irMin).toBeGreaterThanOrEqual(2300 + 105 + 30);
+
+    // computeRequiredConcatForTr returns smallest concat (1..8) fitting all slices into TR
+    expect(computeRequiredConcatForTr(30, 550, 12, 0, 1)).toBe(2);
+    expect(computeRequiredConcatForTr(30, 800, 12, 0, 1)).toBe(1);
+
+    // Planning store integration: T1 -> increase Slices raises TR -> increase Concat syncs TR back down
+    const st = usePlanningStore.getState();
+    st.resetForNewRegion();
+    st.setSyncConcatWithTr(true);
+    st.applyContrastPreset('T1');
+    expect(usePlanningStore.getState().activeParams.trMs).toBe(550);
+    expect(usePlanningStore.getState().activeParams.teMs).toBe(12);
+    expect(usePlanningStore.getState().activeParams.concatenations).toBe(1);
+
+    usePlanningStore.getState().updateGeometry({ numSlices: 30 });
+    expect(usePlanningStore.getState().activeParams.trMs).toBe(780);
+
+    usePlanningStore.getState().updateParams({ concatenations: 2 });
+    expect(usePlanningStore.getState().activeParams.trMs).toBe(550);
+
+    // Lowering TR with sync ON bumps Concat automatically
+    usePlanningStore.getState().applyContrastPreset('T2');
+    expect(usePlanningStore.getState().activeParams.trMs).toBe(4000);
+    usePlanningStore.getState().updateParams({ trMs: 600 });
+    expect(usePlanningStore.getState().activeParams.concatenations).toBeGreaterThan(1);
+    expect(usePlanningStore.getState().activeParams.trMs).toBe(600);
+
+    // Quick TI presets (FLAIR, STIR, TI_OFF)
+    usePlanningStore.getState().applyContrastPreset('FLAIR');
+    expect(usePlanningStore.getState().activeParams.tiMs).toBe(2300);
+    usePlanningStore.getState().applyContrastPreset('STIR');
+    expect(usePlanningStore.getState().activeParams.tiMs).toBe(165);
+    usePlanningStore.getState().applyContrastPreset('TI_OFF');
+    expect(usePlanningStore.getState().activeParams.tiMs).toBe(0);
   });
 });

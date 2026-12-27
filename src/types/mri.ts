@@ -139,6 +139,10 @@ export interface SequenceKPIs {
   concatenations: number;
   minRequiredConcat: number;
   effectiveConcat: number;
+  sliceTimeMs: number;
+  minTrMs: number;
+  slicesPerConcat: number;
+  maxSlicesPerTr: number;
 }
 
 export interface AcquiredSlice {

@@ -8,8 +8,11 @@ import type {
   ViewportState,
 } from '../types/mri';
 import { createStandardGeometry, rotateGeometryAroundAxis } from '../engine/geometry';
+import { computeMinTrMs, computeRequiredConcatForTr } from '../engine/kpis';
 import { addScaled, normalize } from '../engine/vec3';
 import { useExamStore } from './useExamStore';
+
+export type ContrastQuickPreset = 'T1' | 'T2' | 'PD' | 'FLAIR' | 'STIR' | 'TI_OFF';
 
 const defaultParams: SequenceParams = {
   trMs: 4000,
@@ -77,6 +80,8 @@ interface PlanningState {
   selectedSequenceId: string | null;
   redOverlaySequenceId: string | null;
   activeParams: SequenceParams;
+  desiredTrMs: number;
+  syncConcatWithTr: boolean;
   viewports: [ViewportState, ViewportState, ViewportState];
   activeViewportIndex: 0 | 1 | 2;
   showCrossRef: boolean;
@@ -102,6 +107,8 @@ interface PlanningState {
   updateParams: (patch: Partial<SequenceParams>) => void;
   updateGeometry: (patch: Partial<SliceGeometry>) => void;
   setGeometryDirect: (geom: SliceGeometry) => void;
+  setSyncConcatWithTr: (v: boolean) => void;
+  applyContrastPreset: (preset: ContrastQuickPreset) => void;
   translateInPlane: (dxMm: number, dyMm: number, viewportId: 0 | 1 | 2) => void;
   rotateInViewport: (angleRad: number, viewportId: 0 | 1 | 2) => void;
   swapPhaseFreq: () => void;
@@ -127,6 +134,8 @@ export const usePlanningStore = create<PlanningState>((set, get) => ({
   selectedSequenceId: null,
   redOverlaySequenceId: null,
   activeParams: cloneParams(defaultParams),
+  desiredTrMs: defaultParams.trMs,
+  syncConcatWithTr: true,
   viewports: makeInitialViewports(),
   activeViewportIndex: 0,
   showCrossRef: true,
@@ -141,6 +150,7 @@ export const usePlanningStore = create<PlanningState>((set, get) => ({
       selectedSequenceId: null,
       redOverlaySequenceId: null,
       activeParams: cloneParams(defaultParams),
+      desiredTrMs: defaultParams.trMs,
       viewports: makeInitialViewports(),
       maximizeOutput: false,
       activeAngleHint: null,
@@ -163,19 +173,23 @@ export const usePlanningStore = create<PlanningState>((set, get) => ({
   },
 
   hydrateFromExam: (viewports, firstSeq) => {
+    const p = firstSeq ? cloneParams(firstSeq.params) : cloneParams(defaultParams);
     set({
       viewports,
       selectedSequenceId: firstSeq?.id ?? null,
-      activeParams: firstSeq ? cloneParams(firstSeq.params) : defaultParams,
+      activeParams: p,
+      desiredTrMs: p.trMs,
       maximizeOutput: false,
     });
   },
 
   selectSequence: (id, params) => {
     const seq = useExamStore.getState().sequences.find((s) => s.id === id);
+    const cloned = cloneParams(params);
     set((st) => ({
       selectedSequenceId: id,
-      activeParams: cloneParams(params),
+      activeParams: cloned,
+      desiredTrMs: cloned.trMs,
       // Clear any red completed-box overlay when the user selects an editable planned sequence
       redOverlaySequenceId: seq && seq.status === 'planned' ? null : st.redOverlaySequenceId,
     }));
@@ -190,19 +204,149 @@ export const usePlanningStore = create<PlanningState>((set, get) => ({
   clearSelection: () => set({ selectedSequenceId: null, redOverlaySequenceId: null }),
 
   updateParams: (patch) => {
-    const { selectedSequenceId, activeParams } = get();
-    const next: SequenceParams = { ...activeParams, ...patch };
-    set({ activeParams: next });
+    const { selectedSequenceId, activeParams, desiredTrMs, syncConcatWithTr } = get();
+    const numSlices = activeParams.geometry.numSlices;
+    const nextTe = patch.teMs !== undefined ? patch.teMs : activeParams.teMs;
+    const nextTi = patch.tiMs !== undefined ? patch.tiMs : activeParams.tiMs;
+    const nextEtl = patch.etl !== undefined ? patch.etl : activeParams.etl;
+    let nextConcat = activeParams.concatenations;
+    let nextTr = activeParams.trMs;
+    let nextDesiredTr = desiredTrMs;
+
+    if (patch.concatenations !== undefined) {
+      nextConcat = Math.max(1, Math.min(8, Math.round(patch.concatenations)));
+      const oldMinTr = computeMinTrMs(numSlices, activeParams.concatenations, nextTe, nextTi, nextEtl);
+      const newMinTr = computeMinTrMs(numSlices, nextConcat, nextTe, nextTi, nextEtl);
+      if (nextConcat < activeParams.concatenations) {
+        // Fewer concatenations pushes TR up if current TR cannot fit all slices per package
+        nextTr = Math.max(activeParams.trMs, newMinTr);
+      } else if (nextConcat > activeParams.concatenations) {
+        if (syncConcatWithTr) {
+          if (activeParams.trMs > desiredTrMs) {
+            nextTr = Math.max(desiredTrMs, newMinTr);
+          } else if (activeParams.trMs <= oldMinTr + 10) {
+            nextTr = newMinTr;
+          } else {
+            nextTr = Math.max(activeParams.trMs, newMinTr);
+          }
+        } else {
+          nextTr = Math.max(activeParams.trMs, newMinTr);
+        }
+      } else {
+        nextTr = Math.max(activeParams.trMs, newMinTr);
+      }
+    } else if (patch.trMs !== undefined) {
+      nextDesiredTr = Math.max(50, Math.min(15000, Math.round(patch.trMs)));
+      if (syncConcatWithTr) {
+        const curMinTr = computeMinTrMs(numSlices, activeParams.concatenations, nextTe, nextTi, nextEtl);
+        const reqConcat = computeRequiredConcatForTr(numSlices, nextDesiredTr, nextTe, nextTi, nextEtl);
+        if (nextDesiredTr < curMinTr || activeParams.concatenations > reqConcat) {
+          nextConcat = reqConcat;
+        }
+        nextTr = Math.max(
+          nextDesiredTr,
+          computeMinTrMs(numSlices, nextConcat, nextTe, nextTi, nextEtl)
+        );
+      } else {
+        nextTr = Math.max(
+          nextDesiredTr,
+          computeMinTrMs(numSlices, activeParams.concatenations, nextTe, nextTi, nextEtl)
+        );
+      }
+    } else {
+      const minTr = computeMinTrMs(numSlices, nextConcat, nextTe, nextTi, nextEtl);
+      nextTr = Math.max(activeParams.trMs, minTr);
+    }
+
+    const next: SequenceParams = {
+      ...activeParams,
+      ...patch,
+      teMs: nextTe,
+      tiMs: nextTi,
+      etl: nextEtl,
+      concatenations: nextConcat,
+      trMs: nextTr,
+    };
+    set({ activeParams: next, desiredTrMs: nextDesiredTr });
     syncToExamStore(selectedSequenceId, next);
   },
 
   updateGeometry: (patch) => {
-    const { selectedSequenceId, activeParams } = get();
+    const { selectedSequenceId, activeParams, desiredTrMs } = get();
+    const nextGeom: SliceGeometry = { ...activeParams.geometry, ...patch };
+    let nextTr = activeParams.trMs;
+    if (patch.numSlices !== undefined) {
+      const minTr = computeMinTrMs(
+        nextGeom.numSlices,
+        activeParams.concatenations,
+        activeParams.teMs,
+        activeParams.tiMs,
+        activeParams.etl
+      );
+      if (nextGeom.numSlices >= activeParams.geometry.numSlices) {
+        nextTr = Math.max(activeParams.trMs, minTr);
+      } else {
+        nextTr =
+          activeParams.trMs > desiredTrMs
+            ? Math.max(desiredTrMs, minTr)
+            : Math.max(activeParams.trMs, minTr);
+      }
+    }
     const next: SequenceParams = {
       ...activeParams,
-      geometry: { ...activeParams.geometry, ...patch },
+      trMs: nextTr,
+      geometry: nextGeom,
     };
     set({ activeParams: next });
+    syncToExamStore(selectedSequenceId, next);
+  },
+
+  setSyncConcatWithTr: (v) => set({ syncConcatWithTr: v }),
+
+  applyContrastPreset: (preset) => {
+    const { selectedSequenceId, activeParams, syncConcatWithTr } = get();
+    let target: { trMs: number; teMs: number; tiMs: number; etl: number };
+    switch (preset) {
+      case 'T1':
+        target = { trMs: 550, teMs: 12, tiMs: 0, etl: 1 };
+        break;
+      case 'T2':
+        target = { trMs: 4000, teMs: 95, tiMs: 0, etl: 12 };
+        break;
+      case 'PD':
+        target = { trMs: 2800, teMs: 28, tiMs: 0, etl: 8 };
+        break;
+      case 'FLAIR':
+        target = { trMs: 9000, teMs: 105, tiMs: 2300, etl: 16 };
+        break;
+      case 'STIR':
+        target = { trMs: 4500, teMs: 65, tiMs: 165, etl: 12 };
+        break;
+      case 'TI_OFF':
+        target = {
+          trMs: activeParams.trMs,
+          teMs: activeParams.teMs,
+          tiMs: 0,
+          etl: activeParams.etl,
+        };
+        break;
+    }
+
+    const numSlices = activeParams.geometry.numSlices;
+    const nextConcat = syncConcatWithTr
+      ? computeRequiredConcatForTr(numSlices, target.trMs, target.teMs, target.tiMs, target.etl)
+      : activeParams.concatenations;
+    const minTr = computeMinTrMs(numSlices, nextConcat, target.teMs, target.tiMs, target.etl);
+    const nextTr = Math.max(target.trMs, minTr);
+    const next: SequenceParams = {
+      ...activeParams,
+      trMs: nextTr,
+      teMs: target.teMs,
+      tiMs: target.tiMs,
+      etl: target.etl,
+      concatenations: nextConcat,
+    };
+    set({ activeParams: next, desiredTrMs: target.trMs });
     syncToExamStore(selectedSequenceId, next);
   },
 
