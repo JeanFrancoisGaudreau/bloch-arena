@@ -1,0 +1,425 @@
+import { create } from 'zustand';
+import type {
+  AcquiredStack,
+  AnatomyId,
+  ProtocolSequence,
+  RegionManifest,
+  SequenceParams,
+  SpineScoutType,
+  VolumeId,
+} from '../types/mri';
+import { createStandardGeometry } from '../engine/geometry';
+import { mprWorkerClient } from '../services/volumeService';
+import { downloadExamFile, parseExamFile } from '../utils/examFileIO';
+import { usePlanningStore } from './usePlanningStore';
+
+let seqCounter = 1;
+const nextSeqId = () => `seq-${Date.now().toString(36)}-${seqCounter++}`;
+
+const cloneParams = (p: SequenceParams): SequenceParams => ({
+  ...p,
+  geometry: {
+    ...p.geometry,
+    center: [...p.geometry.center] as [number, number, number],
+    e1: [...p.geometry.e1] as [number, number, number],
+    e2: [...p.geometry.e2] as [number, number, number],
+    normal: [...p.geometry.normal] as [number, number, number],
+  },
+});
+
+const defaultSequenceParams = (
+  anatomy: AnatomyId,
+  manifest: RegionManifest | null
+): SequenceParams => {
+  const fovRead = Math.round(manifest?.defaultFovReadMm ?? manifest?.defaultFovMm ?? 220);
+  const fovPhase = Math.round(manifest?.defaultFovPhaseMm ?? fovRead);
+  const geom = createStandardGeometry(
+    anatomy === 'spine' ? 'sagittal' : 'axial',
+    fovRead,
+    fovPhase
+  );
+  geom.center = [0, 0, 0];
+  return {
+    trMs: 4000,
+    teMs: 95,
+    tiMs: 0,
+    etl: 12,
+    concatenations: 1,
+    geometry: geom,
+    baseMatrix: 256,
+    nex: 2,
+    phaseOversampling: 0,
+  };
+};
+
+const makeScoutSequences = (scouts: {
+  sagittal: AcquiredStack;
+  coronal: AcquiredStack;
+  axial: AcquiredStack;
+}): ProtocolSequence[] => [
+  {
+    id: 'scout-sagittal',
+    name: scouts.sagittal.sequenceName,
+    status: 'completed',
+    params: cloneParams(scouts.sagittal.paramsSnapshot),
+    acquiredStackId: 'scout-sagittal',
+    progress: 1,
+    isScout: true,
+  },
+  {
+    id: 'scout-coronal',
+    name: scouts.coronal.sequenceName,
+    status: 'completed',
+    params: cloneParams(scouts.coronal.paramsSnapshot),
+    acquiredStackId: 'scout-coronal',
+    progress: 1,
+    isScout: true,
+  },
+  {
+    id: 'scout-axial',
+    name: scouts.axial.sequenceName,
+    status: 'completed',
+    params: cloneParams(scouts.axial.paramsSnapshot),
+    acquiredStackId: 'scout-axial',
+    progress: 1,
+    isScout: true,
+  },
+];
+
+interface ExamState {
+  examStarted: boolean;
+  showRegionPicker: boolean;
+  activeAnatomy: AnatomyId;
+  spineScout: SpineScoutType;
+  activeVolumeId: VolumeId;
+  manifest: RegionManifest | null;
+  isLoadingAnatomy: boolean;
+  loadError: string | null;
+  scoutStacks: {
+    sagittal: AcquiredStack;
+    coronal: AcquiredStack;
+    axial: AcquiredStack;
+  } | null;
+  sequences: ProtocolSequence[];
+  acquiredStacks: Record<string, AcquiredStack>;
+  inspectedStackId: string | null;
+  lastAcquireMs: number | null;
+  statusToast: string | null;
+
+  loadAnatomy: (anatomy: AnatomyId, spineScoutOverride?: SpineScoutType) => Promise<void>;
+  selectSpineScout: (scout: SpineScoutType) => Promise<void>;
+  resetExam: () => void;
+  addSequence: (fromSelected?: boolean) => void;
+  duplicateSequence: (id: string) => void;
+  deleteSequence: (id: string) => void;
+  reorderSequence: (id: string, direction: 'up' | 'down') => void;
+  renameSequence: (id: string, name: string) => void;
+  updateSequenceParams: (id: string, params: SequenceParams) => void;
+  setInspectedStackId: (stackId: string | null) => void;
+  acquireSequence: (id: string) => Promise<void>;
+  getStackById: (stackId: string) => AcquiredStack | null;
+  saveExamToFile: () => void;
+  openExamFromFile: (file: File) => Promise<void>;
+  clearToast: () => void;
+}
+
+export const useExamStore = create<ExamState>((set, get) => ({
+  examStarted: false,
+  showRegionPicker: true,
+  activeAnatomy: 'brain',
+  spineScout: 'cervical',
+  activeVolumeId: 'brain',
+  manifest: null,
+  isLoadingAnatomy: false,
+  loadError: null,
+  scoutStacks: null,
+  sequences: [],
+  acquiredStacks: {},
+  inspectedStackId: null,
+  lastAcquireMs: null,
+  statusToast: null,
+
+  loadAnatomy: async (anatomy: AnatomyId, spineScoutOverride?: SpineScoutType) => {
+    const resolvedSpineScout: SpineScoutType =
+      spineScoutOverride ?? get().spineScout ?? 'cervical';
+    const volumeId: VolumeId = anatomy === 'spine' ? resolvedSpineScout : anatomy;
+
+    set({
+      examStarted: true,
+      showRegionPicker: false,
+      isLoadingAnatomy: true,
+      loadError: null,
+      activeAnatomy: anatomy,
+      spineScout: resolvedSpineScout,
+      activeVolumeId: volumeId,
+      scoutStacks: null,
+      sequences: [],
+      acquiredStacks: {},
+      inspectedStackId: null,
+    });
+    usePlanningStore.getState().resetForNewRegion();
+
+    try {
+      const { manifest, scouts } = await mprWorkerClient.loadAnatomy(anatomy, volumeId);
+      const scoutSeqs = makeScoutSequences(scouts);
+      set({
+        activeAnatomy: anatomy,
+        spineScout: resolvedSpineScout,
+        activeVolumeId: volumeId,
+        manifest,
+        scoutStacks: scouts,
+        sequences: scoutSeqs,
+        acquiredStacks: {
+          'scout-sagittal': scouts.sagittal,
+          'scout-coronal': scouts.coronal,
+          'scout-axial': scouts.axial,
+        },
+        inspectedStackId: 'scout-axial',
+        isLoadingAnatomy: false,
+        loadError: null,
+      });
+      usePlanningStore.getState().loadScoutsIntoViewports(scouts);
+    } catch (err) {
+      set({
+        isLoadingAnatomy: false,
+        loadError: err instanceof Error ? err.message : String(err),
+      });
+    }
+  },
+
+  selectSpineScout: async (scout: SpineScoutType) => {
+    const { activeAnatomy, activeVolumeId, isLoadingAnatomy } = get();
+    if (isLoadingAnatomy) return;
+    if (activeAnatomy === 'spine' && activeVolumeId === scout) return;
+    await get().loadAnatomy('spine', scout);
+  },
+
+  resetExam: () => {
+    set({
+      examStarted: false,
+      showRegionPicker: true,
+      manifest: null,
+      isLoadingAnatomy: false,
+      loadError: null,
+      scoutStacks: null,
+      sequences: [],
+      acquiredStacks: {},
+      inspectedStackId: null,
+      lastAcquireMs: null,
+    });
+    usePlanningStore.getState().resetForNewRegion();
+  },
+
+  addSequence: (fromSelected = false) => {
+    const { activeAnatomy, manifest, sequences } = get();
+    const planning = usePlanningStore.getState();
+    const selectedSeq = sequences.find((s) => s.id === planning.selectedSequenceId);
+    const nonScoutCount = sequences.filter((s) => !s.isScout).length;
+    const baseParams =
+      fromSelected && selectedSeq && !selectedSeq.isScout
+        ? cloneParams(planning.activeParams)
+        : defaultSequenceParams(activeAnatomy, manifest);
+    const id = nextSeqId();
+    const newSeq: ProtocolSequence = {
+      id,
+      name: `Sequence ${nonScoutCount + 1}`,
+      status: 'planned',
+      params: baseParams,
+      progress: 0,
+    };
+    set({ sequences: [...sequences, newSeq] });
+    planning.selectSequence(id, newSeq.params);
+  },
+
+  duplicateSequence: (id: string) => {
+    const { sequences } = get();
+    const idx = sequences.findIndex((s) => s.id === id);
+    if (idx < 0 || sequences[idx].isScout) return;
+    const orig = sequences[idx];
+    const newId = nextSeqId();
+    const copy: ProtocolSequence = {
+      id: newId,
+      name: `${orig.name} (Copy)`,
+      status: 'planned',
+      params: cloneParams(orig.params),
+      progress: 0,
+    };
+    const next = [...sequences.slice(0, idx + 1), copy, ...sequences.slice(idx + 1)];
+    set({ sequences: next });
+    usePlanningStore.getState().selectSequence(newId, copy.params);
+  },
+
+  deleteSequence: (id: string) => {
+    const { sequences, inspectedStackId } = get();
+    const target = sequences.find((s) => s.id === id);
+    if (!target || target.isScout) return;
+    const next = sequences.filter((s) => s.id !== id);
+    set({
+      sequences: next,
+      inspectedStackId:
+        target.acquiredStackId && inspectedStackId === target.acquiredStackId
+          ? 'scout-axial'
+          : inspectedStackId,
+    });
+    const planning = usePlanningStore.getState();
+    if (planning.selectedSequenceId === id) {
+      const nextEditable = next.find((s) => !s.isScout && s.status === 'planned') ?? null;
+      if (nextEditable) planning.selectSequence(nextEditable.id, nextEditable.params);
+      else planning.clearSelection();
+    }
+    if (target.acquiredStackId) {
+      planning.resetViewportsUsingStack(target.acquiredStackId);
+    }
+  },
+
+  reorderSequence: (id: string, direction: 'up' | 'down') => {
+    const { sequences } = get();
+    const idx = sequences.findIndex((s) => s.id === id);
+    if (idx < 0 || sequences[idx].isScout) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= sequences.length) return;
+    if (sequences[targetIdx].isScout) return;
+    const next = [...sequences];
+    const [item] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, item);
+    set({ sequences: next });
+  },
+
+  renameSequence: (id: string, name: string) => {
+    set((st) => ({
+      sequences: st.sequences.map((s) =>
+        s.id === id && !s.isScout && s.status !== 'completed' ? { ...s, name } : s
+      ),
+    }));
+  },
+
+  updateSequenceParams: (id: string, params: SequenceParams) => {
+    set((st) => ({
+      sequences: st.sequences.map((s) =>
+        s.id === id && !s.isScout && s.status !== 'completed'
+          ? { ...s, params: cloneParams(params) }
+          : s
+      ),
+    }));
+  },
+
+  setInspectedStackId: (stackId) => set({ inspectedStackId: stackId }),
+
+  acquireSequence: async (id: string) => {
+    const { activeAnatomy, activeVolumeId, sequences } = get();
+    const seq = sequences.find((s) => s.id === id);
+    // Completed sequences and scouts are immutable and cannot be re-acquired
+    if (!seq || seq.isScout || seq.status !== 'planned') return;
+
+    const paramsToRun =
+      usePlanningStore.getState().selectedSequenceId === id
+        ? cloneParams(usePlanningStore.getState().activeParams)
+        : cloneParams(seq.params);
+
+    set((st) => ({
+      sequences: st.sequences.map((s) =>
+        s.id === id ? { ...s, status: 'acquiring', progress: 0.25, params: paramsToRun } : s
+      ),
+    }));
+
+    try {
+      const stack = await mprWorkerClient.acquireSequence(
+        activeAnatomy,
+        activeVolumeId,
+        id,
+        seq.name,
+        paramsToRun
+      );
+      const stackKey = `${id}@${stack.acquiredAt}`;
+      set((st) => ({
+        acquiredStacks: { ...st.acquiredStacks, [stackKey]: stack },
+        inspectedStackId: stackKey,
+        lastAcquireMs: stack.computeMs ?? null,
+        sequences: st.sequences.map((s) =>
+          s.id === id
+            ? {
+                ...s,
+                status: 'completed',
+                progress: 1,
+                acquiredStackId: stackKey,
+                modifiedSinceAcquire: false,
+                params: paramsToRun,
+              }
+            : s
+        ),
+        statusToast: `Completed: ${seq.name} (${stack.computeMs ?? 0} ms)`,
+      }));
+      setTimeout(() => get().clearToast(), 3000);
+    } catch (err) {
+      set((st) => ({
+        sequences: st.sequences.map((s) =>
+          s.id === id ? { ...s, status: 'planned', progress: 0 } : s
+        ),
+        loadError: err instanceof Error ? err.message : String(err),
+      }));
+    }
+  },
+
+  getStackById: (stackId: string) => get().acquiredStacks[stackId] ?? null,
+
+  saveExamToFile: () => {
+    const st = get();
+    if (!st.examStarted) return;
+    const planning = usePlanningStore.getState();
+    const filename = downloadExamFile({
+      activeAnatomy: st.activeAnatomy,
+      spineScout: st.spineScout,
+      volumeId: st.activeVolumeId,
+      sequences: st.sequences,
+      viewports: planning.viewports,
+      inspectedStackId: st.inspectedStackId,
+      acquiredStacks: st.acquiredStacks,
+    });
+    set({ statusToast: `Saved ${filename}` });
+    setTimeout(() => get().clearToast(), 3500);
+  },
+
+  openExamFromFile: async (file: File) => {
+    set({ isLoadingAnatomy: true, loadError: null, showRegionPicker: false, examStarted: true });
+    try {
+      const data = await parseExamFile(file);
+      const { manifest } = await mprWorkerClient.loadAnatomy(data.activeAnatomy, data.volumeId);
+      const scoutSag = data.acquiredStacks['scout-sagittal'];
+      const scoutCor = data.acquiredStacks['scout-coronal'];
+      const scoutAx = data.acquiredStacks['scout-axial'];
+      const scouts =
+        scoutSag && scoutCor && scoutAx
+          ? { sagittal: scoutSag, coronal: scoutCor, axial: scoutAx }
+          : null;
+
+      const firstPlanned = data.sequences.find((s) => !s.isScout && s.status === 'planned') ?? null;
+
+      set({
+        examStarted: true,
+        showRegionPicker: false,
+        activeAnatomy: data.activeAnatomy,
+        spineScout: data.spineScout,
+        activeVolumeId: data.volumeId,
+        manifest,
+        scoutStacks: scouts,
+        sequences: data.sequences,
+        acquiredStacks: data.acquiredStacks,
+        inspectedStackId: data.inspectedStackId,
+        isLoadingAnatomy: false,
+        statusToast: `Opened ${file.name} (${data.sequences.filter((s) => !s.isScout).length} sequences)`,
+      });
+      setTimeout(() => get().clearToast(), 3500);
+
+      usePlanningStore.getState().hydrateFromExam(data.viewports, firstPlanned);
+    } catch (err) {
+      set({
+        isLoadingAnatomy: false,
+        showRegionPicker: true,
+        examStarted: false,
+        loadError: err instanceof Error ? err.message : String(err),
+      });
+    }
+  },
+
+  clearToast: () => set({ statusToast: null }),
+}));

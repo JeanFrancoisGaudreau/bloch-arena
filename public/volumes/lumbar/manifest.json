@@ -1,0 +1,59 @@
+{
+  "id": "lumbar",
+  "label": "Lumbar Spine",
+  "dims": [
+    222,
+    184,
+    210
+  ],
+  "spacingMm": [
+    1.6765,
+    1.6765,
+    1.6765
+  ],
+  "extentMm": [
+    372.18,
+    308.47,
+    352.06
+  ],
+  "defaultFovMm": 280,
+  "defaultFovReadMm": 260,
+  "defaultFovPhaseMm": 300,
+  "contrasts": [
+    "T1",
+    "T2",
+    "PD",
+    "STIR"
+  ],
+  "files": {
+    "T1": "/volumes/lumbar/t1.nii.gz",
+    "T2": "/volumes/lumbar/t2.nii.gz",
+    "PD": "/volumes/lumbar/pd.nii.gz",
+    "STIR": "/volumes/lumbar/stir.nii.gz"
+  },
+  "sizesMb": {
+    "T1": 6.67,
+    "T2": 6.48,
+    "PD": 6.56,
+    "STIR": 6.3
+  },
+  "defaultWindowLevel": {
+    "T1": {
+      "window": 3850,
+      "level": 2098
+    },
+    "T2": {
+      "window": 3872,
+      "level": 2104
+    },
+    "PD": {
+      "window": 3846,
+      "level": 2105
+    },
+    "STIR": {
+      "window": 1974,
+      "level": 1162
+    }
+  },
+  "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Z-equalized lumbar spine, kidneys, liver, psoas & sacrum)"
+}

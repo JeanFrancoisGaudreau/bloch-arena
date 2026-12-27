@@ -1,0 +1,352 @@
+{
+  "brain": {
+    "id": "brain",
+    "label": "Brain (Head)",
+    "dims": [
+      166,
+      226,
+      168
+    ],
+    "spacingMm": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "extentMm": [
+      166.0,
+      226.0,
+      168.0
+    ],
+    "defaultFovMm": 230,
+    "contrasts": [
+      "T1",
+      "T2",
+      "PD",
+      "FLAIR"
+    ],
+    "files": {
+      "T1": "/volumes/brain/t1.nii.gz",
+      "T2": "/volumes/brain/t2.nii.gz",
+      "PD": "/volumes/brain/pd.nii.gz",
+      "FLAIR": "/volumes/brain/flair.nii.gz"
+    },
+    "sizesMb": {
+      "T1": 6.94,
+      "T2": 6.95,
+      "PD": 6.93,
+      "FLAIR": 7.02
+    },
+    "defaultWindowLevel": {
+      "T1": {
+        "window": 3696,
+        "level": 1978
+      },
+      "T2": {
+        "window": 3760,
+        "level": 1936
+      },
+      "PD": {
+        "window": 3753,
+        "level": 2072
+      },
+      "FLAIR": {
+        "window": 3785,
+        "level": 2029
+      }
+    },
+    "sourceAttribution": "NiiVue Open Demo MRI (Chris Rorden: full-head native chris_t1 + chris_t2; full-head 3D PD & FLAIR derived from co-registered T1/T2)"
+  },
+  "cervical": {
+    "id": "cervical",
+    "label": "Cervical Spine",
+    "dims": [
+      255,
+      175,
+      251
+    ],
+    "spacingMm": [
+      1.144,
+      1.144,
+      1.144
+    ],
+    "extentMm": [
+      291.72,
+      200.2,
+      287.14
+    ],
+    "defaultFovMm": 230,
+    "defaultFovReadMm": 220,
+    "defaultFovPhaseMm": 240,
+    "contrasts": [
+      "T1",
+      "T2",
+      "PD",
+      "STIR"
+    ],
+    "files": {
+      "T1": "/volumes/cervical/t1.nii.gz",
+      "T2": "/volumes/cervical/t2.nii.gz",
+      "PD": "/volumes/cervical/pd.nii.gz",
+      "STIR": "/volumes/cervical/stir.nii.gz"
+    },
+    "sizesMb": {
+      "T1": 11.45,
+      "T2": 10.31,
+      "PD": 10.39,
+      "STIR": 10.1
+    },
+    "defaultWindowLevel": {
+      "T1": {
+        "window": 3817,
+        "level": 1968
+      },
+      "T2": {
+        "window": 3920,
+        "level": 2037
+      },
+      "PD": {
+        "window": 3897,
+        "level": 2030
+      },
+      "STIR": {
+        "window": 2302,
+        "level": 1230
+      }
+    },
+    "sourceAttribution": "TotalSegmentator MRI v200 Head-Neck 3D (s0460, Zenodo 14710732, lower brain through upper lungs & shoulders)"
+  },
+  "thoracic": {
+    "id": "thoracic",
+    "label": "Thoracic Spine",
+    "dims": [
+      222,
+      184,
+      220
+    ],
+    "spacingMm": [
+      1.6765,
+      1.6765,
+      1.6765
+    ],
+    "extentMm": [
+      372.18,
+      308.47,
+      368.83
+    ],
+    "defaultFovMm": 290,
+    "defaultFovReadMm": 260,
+    "defaultFovPhaseMm": 320,
+    "contrasts": [
+      "T1",
+      "T2",
+      "PD",
+      "STIR"
+    ],
+    "files": {
+      "T1": "/volumes/thoracic/t1.nii.gz",
+      "T2": "/volumes/thoracic/t2.nii.gz",
+      "PD": "/volumes/thoracic/pd.nii.gz",
+      "STIR": "/volumes/thoracic/stir.nii.gz"
+    },
+    "sizesMb": {
+      "T1": 6.63,
+      "T2": 5.96,
+      "PD": 6.46,
+      "STIR": 5.81
+    },
+    "defaultWindowLevel": {
+      "T1": {
+        "window": 4030,
+        "level": 2067
+      },
+      "T2": {
+        "window": 3910,
+        "level": 2103
+      },
+      "PD": {
+        "window": 4016,
+        "level": 2071
+      },
+      "STIR": {
+        "window": 2000,
+        "level": 1149
+      }
+    },
+    "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Z-equalized thoracic spine, lungs, ribs & cord)"
+  },
+  "lumbar": {
+    "id": "lumbar",
+    "label": "Lumbar Spine",
+    "dims": [
+      222,
+      184,
+      210
+    ],
+    "spacingMm": [
+      1.6765,
+      1.6765,
+      1.6765
+    ],
+    "extentMm": [
+      372.18,
+      308.47,
+      352.06
+    ],
+    "defaultFovMm": 280,
+    "defaultFovReadMm": 260,
+    "defaultFovPhaseMm": 300,
+    "contrasts": [
+      "T1",
+      "T2",
+      "PD",
+      "STIR"
+    ],
+    "files": {
+      "T1": "/volumes/lumbar/t1.nii.gz",
+      "T2": "/volumes/lumbar/t2.nii.gz",
+      "PD": "/volumes/lumbar/pd.nii.gz",
+      "STIR": "/volumes/lumbar/stir.nii.gz"
+    },
+    "sizesMb": {
+      "T1": 6.67,
+      "T2": 6.48,
+      "PD": 6.56,
+      "STIR": 6.3
+    },
+    "defaultWindowLevel": {
+      "T1": {
+        "window": 3850,
+        "level": 2098
+      },
+      "T2": {
+        "window": 3872,
+        "level": 2104
+      },
+      "PD": {
+        "window": 3846,
+        "level": 2105
+      },
+      "STIR": {
+        "window": 1974,
+        "level": 1162
+      }
+    },
+    "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Z-equalized lumbar spine, kidneys, liver, psoas & sacrum)"
+  },
+  "knee": {
+    "id": "knee",
+    "label": "Knee (Full 3D)",
+    "dims": [
+      180,
+      180,
+      188
+    ],
+    "spacingMm": [
+      0.95,
+      0.95,
+      0.95
+    ],
+    "extentMm": [
+      171.0,
+      171.0,
+      178.6
+    ],
+    "defaultFovMm": 180,
+    "defaultFovReadMm": 180,
+    "defaultFovPhaseMm": 180,
+    "contrasts": [
+      "T1",
+      "T2",
+      "PD",
+      "STIR"
+    ],
+    "files": {
+      "T1": "/volumes/knee/t1.nii.gz",
+      "T2": "/volumes/knee/t2.nii.gz",
+      "PD": "/volumes/knee/pd.nii.gz",
+      "STIR": "/volumes/knee/stir.nii.gz"
+    },
+    "sizesMb": {
+      "T1": 4.96,
+      "T2": 5.23,
+      "PD": 5.0,
+      "STIR": 5.18
+    },
+    "defaultWindowLevel": {
+      "T1": {
+        "window": 3904,
+        "level": 2046
+      },
+      "T2": {
+        "window": 3892,
+        "level": 2038
+      },
+      "PD": {
+        "window": 3909,
+        "level": 2047
+      },
+      "STIR": {
+        "window": 3886,
+        "level": 2021
+      }
+    },
+    "sourceAttribution": "micheal22/knee-mri-demo-data (in-vivo clinical knee, fused SAG PD + AX PD FS + COR PD FS + SAG T2 FS, 178mm S-I)"
+  },
+  "abdomen": {
+    "id": "abdomen",
+    "label": "Abdomen & Pelvis",
+    "dims": [
+      196,
+      147,
+      308
+    ],
+    "spacingMm": [
+      2.1,
+      2.1,
+      2.1
+    ],
+    "extentMm": [
+      411.6,
+      308.7,
+      646.8
+    ],
+    "defaultFovMm": 395,
+    "contrasts": [
+      "T1",
+      "T2",
+      "PD",
+      "STIR"
+    ],
+    "files": {
+      "T1": "/volumes/abdomen/t1.nii.gz",
+      "T2": "/volumes/abdomen/t2.nii.gz",
+      "PD": "/volumes/abdomen/pd.nii.gz",
+      "STIR": "/volumes/abdomen/stir.nii.gz"
+    },
+    "sizesMb": {
+      "T1": 7.17,
+      "T2": 6.57,
+      "PD": 6.69,
+      "STIR": 6.65
+    },
+    "defaultWindowLevel": {
+      "T1": {
+        "window": 3980,
+        "level": 2066
+      },
+      "T2": {
+        "window": 3952,
+        "level": 2090
+      },
+      "PD": {
+        "window": 3866,
+        "level": 2116
+      },
+      "STIR": {
+        "window": 3661,
+        "level": 2178
+      }
+    },
+    "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Mid-Lungs through Full Pelvis)"
+  }
+}

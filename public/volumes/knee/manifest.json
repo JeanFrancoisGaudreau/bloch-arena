@@ -1,0 +1,59 @@
+{
+  "id": "knee",
+  "label": "Knee (Full 3D)",
+  "dims": [
+    180,
+    180,
+    188
+  ],
+  "spacingMm": [
+    0.95,
+    0.95,
+    0.95
+  ],
+  "extentMm": [
+    171.0,
+    171.0,
+    178.6
+  ],
+  "defaultFovMm": 180,
+  "defaultFovReadMm": 180,
+  "defaultFovPhaseMm": 180,
+  "contrasts": [
+    "T1",
+    "T2",
+    "PD",
+    "STIR"
+  ],
+  "files": {
+    "T1": "/volumes/knee/t1.nii.gz",
+    "T2": "/volumes/knee/t2.nii.gz",
+    "PD": "/volumes/knee/pd.nii.gz",
+    "STIR": "/volumes/knee/stir.nii.gz"
+  },
+  "sizesMb": {
+    "T1": 4.96,
+    "T2": 5.23,
+    "PD": 5.0,
+    "STIR": 5.18
+  },
+  "defaultWindowLevel": {
+    "T1": {
+      "window": 3904,
+      "level": 2046
+    },
+    "T2": {
+      "window": 3892,
+      "level": 2038
+    },
+    "PD": {
+      "window": 3909,
+      "level": 2047
+    },
+    "STIR": {
+      "window": 3886,
+      "level": 2021
+    }
+  },
+  "sourceAttribution": "micheal22/knee-mri-demo-data (in-vivo clinical knee, fused SAG PD + AX PD FS + COR PD FS + SAG T2 FS, 178mm S-I)"
+}

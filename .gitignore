@@ -1,0 +1,8 @@
+node_modules/
+dist/
+scripts/.cache/
+scripts/verify_previews/
+*.tsbuildinfo
+*.part
+.DS_Store
+Thumbs.db

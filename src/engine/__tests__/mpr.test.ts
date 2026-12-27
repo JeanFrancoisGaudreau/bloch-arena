@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import type { SequenceParams, TissueModel, VolumeData } from '../../types/mri';
+import { synthesizeVolumeForParams } from '../contrastModel';
+import {
+  createStandardGeometry,
+  directionToAnatomicalLabel,
+  getEncodingAxes,
+  getPlaneEdgeLabels,
+  getSlicePlane,
+  intersectBoundedRectWithPlane,
+  intersectTwoPlanesClipped,
+  projectSequenceOntoViewport,
+  rotateGeometryAroundAxis,
+} from '../geometry';
+import { computeSequenceKPIs } from '../kpis';
+import { resliceStack } from '../reslicer';
+import { cross, dot, length, normalize } from '../vec3';
+
+const createTestVolume = (nx: number, ny: number, nz: number, fill = 0): VolumeData => {
+  const tx = -(nx - 1) * 0.5;
+  const ty = -(ny - 1) * 0.5;
+  const tz = -(nz - 1) * 0.5;
+  const data = new Int16Array(nx * ny * nz);
+  if (fill !== 0) data.fill(fill);
+  return {
+    dims: [nx, ny, nz],
+    spacingMm: [1, 1, 1],
+    voxelToWorld: [1, 0, 0, tx, 0, 1, 0, ty, 0, 0, 1, tz, 0, 0, 0, 1],
+    worldToVoxel: [1, 0, 0, -tx, 0, 1, 0, -ty, 0, 0, 1, -tz, 0, 0, 0, 1],
+    data,
+    minVal: 0,
+    maxVal: 4000,
+  };
+};
+
+const baseParams = (override?: Partial<SequenceParams>): SequenceParams => ({
+  trMs: 4000,
+  teMs: 95,
+  tiMs: 0,
+  etl: 12,
+  concatenations: 1,
+  geometry: createStandardGeometry('axial', 220, 220),
+  baseMatrix: 256,
+  nex: 1,
+  phaseOversampling: 0,
+  ...override,
+});
+
+describe('3D RAS Geometry & Independent FOV', () => {
+  it('standard Axial, Sagittal, Coronal presets are right-handed orthonormal and properly labeled', () => {
+    const ax = getSlicePlane(createStandardGeometry('axial', 200, 180), 10);
+    expect(getPlaneEdgeLabels(ax)).toEqual({ left: 'R', right: 'L', top: 'A', bottom: 'P' });
+    expect(dot(ax.rowDir, ax.colDir)).toBeCloseTo(0, 10);
+    expect(cross(ax.rowDir, ax.colDir)).toEqual([0, 0, 1]);
+
+    const sag = getSlicePlane(createStandardGeometry('sagittal', 200, 300), 10);
+    expect(getPlaneEdgeLabels(sag)).toEqual({ left: 'A', right: 'P', top: 'S', bottom: 'I' });
+    expect(cross(sag.rowDir, sag.colDir)).toEqual([1, 0, 0]);
+
+    const cor = getSlicePlane(createStandardGeometry('coronal', 200, 300), 10);
+    expect(getPlaneEdgeLabels(cor)).toEqual({ left: 'R', right: 'L', top: 'S', bottom: 'I' });
+    const corN = cross(cor.rowDir, cor.colDir);
+    expect(corN[0]).toBeCloseTo(0, 10);
+    expect(corN[1]).toBeCloseTo(-1, 10);
+    expect(corN[2]).toBeCloseTo(0, 10);
+  });
+
+  it('keeps FOV Read and FOV Phase completely independent', () => {
+    const g1 = createStandardGeometry('axial', 180, 240);
+    const g2 = { ...g1, fovRead: 320 };
+    expect(getEncodingAxes(g2).fovU).toBe(320);
+    expect(getEncodingAxes(g2).fovV).toBe(240);
+    const k1 = computeSequenceKPIs(baseParams({ geometry: g1 }));
+    const k2 = computeSequenceKPIs(baseParams({ geometry: g2 }));
+    expect(k2.fovRead).toBe(320);
+    expect(k2.fovPhase).toBe(k1.fovPhase);
+    expect(k2.fovPhase).toBe(240);
+  });
+
+  it('uses Base Matrix identically for both Read and Phase', () => {
+    const k = computeSequenceKPIs(baseParams({ baseMatrix: 320 }));
+    expect(k.matrixRead).toBe(320);
+    expect(k.matrixPhase).toBe(320);
+    const k2 = computeSequenceKPIs(baseParams({ baseMatrix: 192 }));
+    expect(k2.matrixRead).toBe(192);
+    expect(k2.matrixPhase).toBe(192);
+  });
+
+  it('keeps Sagittal nose pointing LEFT (A on left, S on top) after 90-deg rotations from Axial or Coronal', () => {
+    const axStart = createStandardGeometry('axial', 220, 220);
+    for (const ang of [Math.PI / 2, -Math.PI / 2]) {
+      const sag = rotateGeometryAroundAxis(axStart, [0, -1, 0], ang);
+      const plane = getSlicePlane(sag, 0);
+      expect(getPlaneEdgeLabels(plane)).toEqual({ left: 'A', right: 'P', top: 'S', bottom: 'I' });
+      const n = cross(sag.e1, sag.e2);
+      expect(n[0]).toBeCloseTo(sag.normal[0], 10);
+      expect(n[1]).toBeCloseTo(sag.normal[1], 10);
+      expect(n[2]).toBeCloseTo(sag.normal[2], 10);
+    }
+
+    const corStart = createStandardGeometry('coronal', 220, 220);
+    for (const ang of [Math.PI / 2, -Math.PI / 2]) {
+      const sag = rotateGeometryAroundAxis(corStart, [0, 0, 1], ang);
+      const plane = getSlicePlane(sag, 0);
+      expect(getPlaneEdgeLabels(plane)).toEqual({ left: 'A', right: 'P', top: 'S', bottom: 'I' });
+      const n = cross(sag.e1, sag.e2);
+      expect(n[0]).toBeCloseTo(sag.normal[0], 10);
+      expect(n[1]).toBeCloseTo(sag.normal[1], 10);
+      expect(n[2]).toBeCloseTo(sag.normal[2], 10);
+    }
+  });
+
+  it('produces combined oblique labels & maintains orthonormality under Rodrigues rotations', () => {
+    expect(directionToAnatomicalLabel([1, 1, 0])).toBe('RA');
+    let g = createStandardGeometry('axial', 220, 220);
+    const axes: Array<[number, number, number]> = [[1, 0, 0], [0, 1, 0], [0.3, -0.7, 0.6]];
+    for (let i = 0; i < 40; i++) {
+      g = rotateGeometryAroundAxis(g, normalize(axes[i % axes.length]), 0.17);
+    }
+    expect(Math.abs(dot(g.e1, g.e2))).toBeLessThan(1e-12);
+    expect(Math.abs(length(g.normal) - 1)).toBeLessThan(1e-12);
+  });
+
+  it('computes exact 30-degree oblique plane-plane intersections & cross-ref lines', () => {
+    const ax = getSlicePlane(createStandardGeometry('axial', 240, 240), 0);
+    ax.origin = [0, 0, 0];
+    let sag = { ...createStandardGeometry('sagittal', 160, 160), numSlices: 5, sliceThickness: 2, sliceGap: 2 };
+    sag = rotateGeometryAroundAxis(sag, [0, 0, 1], Math.PI / 6);
+    const seg = intersectBoundedRectWithPlane(sag.center, sag.e1, sag.e2, 80, 80, ax);
+    expect(seg).not.toBeNull();
+    expect(Math.hypot(seg!.b.x - seg!.a.x, seg!.b.y - seg!.a.y)).toBeCloseTo(160, 3);
+    const ov = projectSequenceOntoViewport(ax, sag);
+    expect(ov.mode).toBe('through-plane');
+    expect(ov.sliceLines.every((s) => s.isActualIntersection)).toBe(true);
+
+    const sagPlane = getSlicePlane(createStandardGeometry('sagittal', 200, 200), 0);
+    sagPlane.origin = [15, 0, 0];
+    const line = intersectTwoPlanesClipped(ax, sagPlane);
+    expect(line!.a.x).toBeCloseTo(-15, 4);
+  });
+});
+
+describe('Pure TI Contrast Synthesis', () => {
+  it('reproduces T1, T2, CSF nulling at TI=2500, and fat nulling at TI=160 (TI=0 disables IR)', () => {
+    const model: TissueModel = {
+      dims: [3, 1, 1],
+      spacingMm: [1, 1, 1],
+      voxelToWorld: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      worldToVoxel: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      rho: new Uint16Array([3600, 3000, 3950]),
+      t1Ms: new Uint16Array([231, 700, 3550]),
+      t2Ms: new Uint16Array([68, 75, 1750]),
+      fatWeight: new Uint8Array([255, 0, 0]),
+      fluidWeight: new Uint8Array([0, 0, 255]),
+    };
+
+    const t1w = synthesizeVolumeForParams(model, { trMs: 500, teMs: 12, tiMs: 0, etl: 1 });
+    expect(t1w.data[0]).toBeGreaterThan(t1w.data[1]);
+    expect(t1w.data[1]).toBeGreaterThan(t1w.data[2]);
+
+    const t2w = synthesizeVolumeForParams(model, { trMs: 4500, teMs: 100, tiMs: 0, etl: 12 });
+    expect(t2w.data[2]).toBeGreaterThan(t2w.data[1] * 2);
+
+    const flair = synthesizeVolumeForParams(model, { trMs: 9000, teMs: 110, tiMs: 2500, etl: 16 });
+    const seLong = synthesizeVolumeForParams(model, { trMs: 9000, teMs: 110, tiMs: 0, etl: 16 });
+    expect(flair.data[2]).toBeLessThan(seLong.data[2] * 0.2);
+
+    const stir = synthesizeVolumeForParams(model, { trMs: 4500, teMs: 60, tiMs: 160, etl: 12 });
+    const seStir = synthesizeVolumeForParams(model, { trMs: 4500, teMs: 60, tiMs: 0, etl: 12 });
+    expect(stir.data[0]).toBeLessThan(seStir.data[0] * 0.1);
+  });
+});
+
+describe('Reslicer, NEX, ETL & Concat', () => {
+  it('reduces empirical noise std by ~2x when increasing NEX from 1 to 4', () => {
+    const vol = createTestVolume(200, 200, 9, 2200);
+    const geom = { ...createStandardGeometry('axial', 160, 160), numSlices: 1, sliceThickness: 3.5 };
+    const r1 = resliceStack(vol, baseParams({ geometry: geom, baseMatrix: 256, nex: 1 }), { seed: 42, disableWrap: true });
+    const r4 = resliceStack(vol, baseParams({ geometry: geom, baseMatrix: 256, nex: 4 }), { seed: 42, disableWrap: true });
+
+    const std = (arr: Float32Array) => {
+      let sum = 0;
+      for (let i = 0; i < arr.length; i++) sum += arr[i];
+      const mean = sum / arr.length;
+      let v = 0;
+      for (let i = 0; i < arr.length; i++) v += (arr[i] - mean) * (arr[i] - mean);
+      return Math.sqrt(v / arr.length);
+    };
+    const ratio = std(r1.slices[0].data) / std(r4.slices[0].data);
+    expect(ratio).toBeGreaterThan(1.8);
+    expect(ratio).toBeLessThan(2.2);
+  });
+
+  it('scales scan time AND reduces Rel. SNR when increasing ETL', () => {
+    const kLowEtl = computeSequenceKPIs(baseParams({ etl: 1, concatenations: 1, nex: 1 }));
+    const kMedEtl = computeSequenceKPIs(baseParams({ etl: 8, concatenations: 1, nex: 1 }));
+    const kHighEtl = computeSequenceKPIs(baseParams({ etl: 24, concatenations: 1, nex: 1 }));
+    const kConcat = computeSequenceKPIs(baseParams({ etl: 8, concatenations: 3, nex: 1 }));
+    const kNex = computeSequenceKPIs(baseParams({ etl: 8, concatenations: 1, nex: 4 }));
+
+    expect(kHighEtl.scanTimeSeconds).toBeLessThan(kMedEtl.scanTimeSeconds);
+    expect(kHighEtl.snrPercent).toBeLessThan(kMedEtl.snrPercent);
+    expect(kMedEtl.snrPercent).toBeLessThan(kLowEtl.snrPercent);
+    expect(kConcat.scanTimeSeconds).toBeGreaterThan(kMedEtl.scanTimeSeconds * 2);
+    expect(kNex.scanTimeSeconds).toBeGreaterThan(kMedEtl.scanTimeSeconds * 3);
+    expect(kNex.snrPercent).toBeGreaterThan(kMedEtl.snrPercent);
+  });
+
+  it('wraps out-of-FOV signal along PE axis and shifts 90 deg on Swap', () => {
+    const vol = createTestVolume(121, 121, 21);
+    for (let kz = 8; kz <= 12; kz++) {
+      for (let jj = 23; jj <= 27; jj++) {
+        for (let ii = 58; ii <= 62; ii++) {
+          vol.data[kz * 121 * 121 + jj * 121 + ii] = 3500;
+        }
+      }
+    }
+    const gCol = { ...createStandardGeometry('axial', 50, 50), numSlices: 1, sliceThickness: 2 };
+    const wrapped = resliceStack(vol, baseParams({ geometry: gCol, baseMatrix: 128 }), { disableNoise: true });
+    const topMid = 25 * wrapped.slices[0].width + 64;
+    expect(wrapped.slices[0].data[topMid]).toBeGreaterThan(2000);
+
+    const noWrap = resliceStack(vol, baseParams({ geometry: gCol, baseMatrix: 128, phaseOversampling: 1.0 }), { disableNoise: true });
+    expect(noWrap.slices[0].data[topMid]).toBeLessThan(100);
+
+    const swapped = resliceStack(
+      vol,
+      baseParams({ geometry: { ...gCol, phaseAxis: 'row' }, baseMatrix: 128 }),
+      { disableNoise: true }
+    );
+    expect(swapped.slices[0].data[topMid]).toBeLessThan(100);
+  });
+});

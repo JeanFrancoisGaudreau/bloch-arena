@@ -1,0 +1,59 @@
+{
+  "id": "cervical",
+  "label": "Cervical Spine",
+  "dims": [
+    255,
+    175,
+    251
+  ],
+  "spacingMm": [
+    1.144,
+    1.144,
+    1.144
+  ],
+  "extentMm": [
+    291.72,
+    200.2,
+    287.14
+  ],
+  "defaultFovMm": 230,
+  "defaultFovReadMm": 220,
+  "defaultFovPhaseMm": 240,
+  "contrasts": [
+    "T1",
+    "T2",
+    "PD",
+    "STIR"
+  ],
+  "files": {
+    "T1": "/volumes/cervical/t1.nii.gz",
+    "T2": "/volumes/cervical/t2.nii.gz",
+    "PD": "/volumes/cervical/pd.nii.gz",
+    "STIR": "/volumes/cervical/stir.nii.gz"
+  },
+  "sizesMb": {
+    "T1": 11.45,
+    "T2": 10.31,
+    "PD": 10.39,
+    "STIR": 10.1
+  },
+  "defaultWindowLevel": {
+    "T1": {
+      "window": 3817,
+      "level": 1968
+    },
+    "T2": {
+      "window": 3920,
+      "level": 2037
+    },
+    "PD": {
+      "window": 3897,
+      "level": 2030
+    },
+    "STIR": {
+      "window": 2302,
+      "level": 1230
+    }
+  },
+  "sourceAttribution": "TotalSegmentator MRI v200 Head-Neck 3D (s0460, Zenodo 14710732, lower brain through upper lungs & shoulders)"
+}

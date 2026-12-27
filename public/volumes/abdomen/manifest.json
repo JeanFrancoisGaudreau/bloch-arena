@@ -1,0 +1,57 @@
+{
+  "id": "abdomen",
+  "label": "Abdomen & Pelvis",
+  "dims": [
+    196,
+    147,
+    308
+  ],
+  "spacingMm": [
+    2.1,
+    2.1,
+    2.1
+  ],
+  "extentMm": [
+    411.6,
+    308.7,
+    646.8
+  ],
+  "defaultFovMm": 395,
+  "contrasts": [
+    "T1",
+    "T2",
+    "PD",
+    "STIR"
+  ],
+  "files": {
+    "T1": "/volumes/abdomen/t1.nii.gz",
+    "T2": "/volumes/abdomen/t2.nii.gz",
+    "PD": "/volumes/abdomen/pd.nii.gz",
+    "STIR": "/volumes/abdomen/stir.nii.gz"
+  },
+  "sizesMb": {
+    "T1": 7.17,
+    "T2": 6.57,
+    "PD": 6.69,
+    "STIR": 6.65
+  },
+  "defaultWindowLevel": {
+    "T1": {
+      "window": 3980,
+      "level": 2066
+    },
+    "T2": {
+      "window": 3952,
+      "level": 2090
+    },
+    "PD": {
+      "window": 3866,
+      "level": 2116
+    },
+    "STIR": {
+      "window": 3661,
+      "level": 2178
+    }
+  },
+  "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Mid-Lungs through Full Pelvis)"
+}
