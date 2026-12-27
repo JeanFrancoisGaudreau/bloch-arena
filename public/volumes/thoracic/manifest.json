@@ -2,23 +2,23 @@
   "id": "thoracic",
   "label": "Thoracic Spine",
   "dims": [
-    212,
-    178,
-    213
+    152,
+    200,
+    270
   ],
   "spacingMm": [
-    1.7306,
-    1.7306,
-    1.7306
+    1.151,
+    1.15,
+    1.148
   ],
   "extentMm": [
-    366.88,
-    308.04,
-    368.61
+    175.0,
+    230.0,
+    310.0
   ],
-  "defaultFovMm": 290,
+  "defaultFovMm": 300,
   "defaultFovReadMm": 260,
-  "defaultFovPhaseMm": 320,
+  "defaultFovPhaseMm": 300,
   "contrasts": [
     "T1",
     "T2",
@@ -32,28 +32,28 @@
     "STIR": "/volumes/thoracic/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 5.77,
-    "T2": 5.42,
-    "PD": 5.58,
-    "STIR": 5.06
+    "T1": 13.9,
+    "T2": 13.15,
+    "PD": 13.61,
+    "STIR": 13.11
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 3438,
-      "level": 1766
+      "window": 3823,
+      "level": 1952
     },
     "T2": {
-      "window": 2548,
-      "level": 1352
+      "window": 3281,
+      "level": 1679
     },
     "PD": {
-      "window": 3010,
-      "level": 1551
+      "window": 3877,
+      "level": 1977
     },
     "STIR": {
-      "window": 2575,
-      "level": 1367
+      "window": 3645,
+      "level": 1861
     }
   },
-  "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Z-equalized thoracic spine, lungs, discs, cord & dark flow-void vessels)"
+  "sourceAttribution": "OpenNeuro ds005616 (sub-unfErssm012) paired native 3.0T whole-spine T1w + T2w (seam-aligned, 1.15 mm iso)"
 }

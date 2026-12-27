@@ -90,48 +90,39 @@ const ensureTissueModel = async (
   return model;
 };
 
-/** Apply gentle separable 2D 5-tap Gaussian softening so scouts look like lower-res clinical localizers. */
+/** Apply gentle separable 2D 3-tap softening so scouts stay crisp yet distinctly localizer-grade. */
 const applyScoutSoftening = (data: Float32Array, w: number, h: number) => {
-  const k0 = 0.06136;
-  const k1 = 0.24477;
-  const k2 = 0.38774;
+  const k0 = 0.16;
+  const k1 = 0.68;
   const tmp = new Float32Array(data.length);
 
   // Horizontal pass
   for (let r = 0; r < h; r++) {
     const off = r * w;
     for (let c = 0; c < w; c++) {
-      const c_2 = Math.max(0, c - 2);
       const c_1 = Math.max(0, c - 1);
       const c1 = Math.min(w - 1, c + 1);
-      const c2 = Math.min(w - 1, c + 2);
       tmp[off + c] =
-        data[off + c_2] * k0 +
-        data[off + c_1] * k1 +
-        data[off + c] * k2 +
-        data[off + c1] * k1 +
-        data[off + c2] * k0;
+        data[off + c_1] * k0 +
+        data[off + c] * k1 +
+        data[off + c1] * k0;
     }
   }
 
   // Vertical pass
   for (let r = 0; r < h; r++) {
-    const r_2 = Math.max(0, r - 2) * w;
     const r_1 = Math.max(0, r - 1) * w;
     const r0 = r * w;
     const r1 = Math.min(h - 1, r + 1) * w;
-    const r2 = Math.min(h - 1, r + 2) * w;
     for (let c = 0; c < w; c++) {
       data[r0 + c] =
-        tmp[r_2 + c] * k0 +
-        tmp[r_1 + c] * k1 +
-        tmp[r0 + c] * k2 +
-        tmp[r1 + c] * k1 +
-        tmp[r2 + c] * k0;
+        tmp[r_1 + c] * k0 +
+        tmp[r0 + c] * k1 +
+        tmp[r1 + c] * k0;
     }
   }
 
-  // Subtle deterministic scout Rician grain (sigma ~ 28)
+  // Subtle deterministic scout Rician grain (sigma ~ 15)
   let seed = (w * 73856093) ^ (h * 19349663) ^ 0x51a7b3;
   const rng = () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -139,7 +130,7 @@ const applyScoutSoftening = (data: Float32Array, w: number, h: number) => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const sigma = 28;
+  const sigma = 15;
   for (let i = 0; i < data.length; i++) {
     const u1 = Math.max(1e-7, rng());
     const u2 = rng();
@@ -161,6 +152,8 @@ const scoutPrefix = (volumeId: VolumeId): string => {
       return 'Lumbar Scout';
     case 'brain':
       return 'Brain Scout';
+    case 'shoulder':
+      return 'Shoulder Scout';
     case 'knee':
       return 'Knee Scout';
     case 'abdomen':
@@ -195,12 +188,12 @@ const buildScoutStack = (
     extentAlongNormal = ez;
   }
 
-  // Lower-resolution soft clinical localizers across ALL exams (112 x 112 square)
-  const outW = 112;
-  const outH = 112;
+  // Crisp clinical localizers across ALL exams (176 x 176 square)
+  const outW = 176;
+  const outH = 176;
 
-  const numSlices = 23;
-  const sliceThickness = 5.0;
+  const numSlices = 27;
+  const sliceThickness = 4.0;
   const spacing = Math.max(sliceThickness, extentAlongNormal / Math.max(1, numSlices - 1));
   const geom = {
     ...createStandardGeometry(plane, Math.round(fovRead), Math.round(fovPhase)),
@@ -213,7 +206,13 @@ const buildScoutStack = (
   const prefix = scoutPrefix(volumeId);
   const planeLabel = plane === 'sagittal' ? 'Sag' : plane === 'coronal' ? 'Cor' : 'Ax';
   const label = `${prefix} - ${planeLabel}`;
-  const isT2Scout = volumeId === 'cervical' || volumeId === 'thoracic' || volumeId === 'lumbar' || volumeId === 'knee';
+  const isT2Scout =
+    volumeId === 'cervical' ||
+    volumeId === 'thoracic' ||
+    volumeId === 'lumbar' ||
+    volumeId === 'shoulder' ||
+    volumeId === 'knee' ||
+    volumeId === 'abdomen';
 
   const stack = resliceStack(
     vol,
@@ -286,7 +285,9 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
         volumeId === 'cervical' ||
         volumeId === 'thoracic' ||
         volumeId === 'lumbar' ||
-        volumeId === 'knee'
+        volumeId === 'shoulder' ||
+        volumeId === 'knee' ||
+        volumeId === 'abdomen'
           ? 'T2'
           : 'T1';
       const scoutVol =

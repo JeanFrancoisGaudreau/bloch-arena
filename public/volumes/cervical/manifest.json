@@ -2,22 +2,22 @@
   "id": "cervical",
   "label": "Cervical Spine",
   "dims": [
-    260,
-    174,
-    228
+    159,
+    209,
+    232
   ],
   "spacingMm": [
-    1.08,
-    1.08,
-    1.08
+    1.101,
+    1.1,
+    1.099
   ],
   "extentMm": [
-    280.8,
-    187.92,
-    246.24
+    175.0,
+    230.0,
+    255.0
   ],
-  "defaultFovMm": 230,
-  "defaultFovReadMm": 220,
+  "defaultFovMm": 240,
+  "defaultFovReadMm": 230,
   "defaultFovPhaseMm": 240,
   "contrasts": [
     "T1",
@@ -32,28 +32,28 @@
     "STIR": "/volumes/cervical/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 7.33,
-    "T2": 7.01,
-    "PD": 7.1,
-    "STIR": 6.78
+    "T1": 12.48,
+    "T2": 11.84,
+    "PD": 12.22,
+    "STIR": 11.79
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 3590,
-      "level": 1862
+      "window": 3753,
+      "level": 1915
     },
     "T2": {
-      "window": 2588,
-      "level": 1392
+      "window": 3611,
+      "level": 1842
     },
     "PD": {
-      "window": 3129,
-      "level": 1682
+      "window": 3815,
+      "level": 1944
     },
     "STIR": {
-      "window": 2387,
-      "level": 1290
+      "window": 3963,
+      "level": 2018
     }
   },
-  "sourceAttribution": "TotalSegmentator MRI v200 (s0283, 3.0T MAGNETOM Vida, 0.9mm native head-neck with exact discs, cord & vertebrae masks)"
+  "sourceAttribution": "OpenNeuro ds005616 (sub-unfErssm012) paired native 3.0T whole-spine T1w + T2w (seam-aligned, 1.10 mm iso)"
 }

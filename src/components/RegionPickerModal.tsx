@@ -17,6 +17,22 @@ function SpineIcon({ className }: { className?: string }) {
   );
 }
 
+function ShoulderIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      {/* Clavicle + Acromion */}
+      <path d="M8 15 Q17 11 26 13 C30 13.5 33 14.5 35 16.5" />
+      {/* Scapula body & glenoid fossa */}
+      <path d="M12 20 L25 18 C27.5 18 28.5 22.5 27 26.5 C25 28.5 22 30 17 34 L13 28 Z" opacity="0.82" />
+      {/* Humeral head & proximal shaft */}
+      <path d="M31.5 18.5 C36.5 18 40 21.5 39.5 26 C39 29.5 37.2 31.5 36.2 33.5 L35.5 43" />
+      <path d="M31.5 18.5 C29.5 20.5 29.2 25 30.8 28 C31.6 29.8 31.2 32.5 31 43" />
+      {/* Glenohumeral joint space */}
+      <path d="M29 20 Q28.2 24 29.5 27.5" opacity="0.55" strokeDasharray="2 2" />
+    </svg>
+  );
+}
+
 function KneeIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -69,7 +85,7 @@ export function RegionPickerModal() {
 
   return (
     <div className="fixed inset-0 z-50 bg-[#06090f]/94 backdrop-blur-md flex items-center justify-center p-6">
-      <div className="w-full max-w-[740px] bg-[#0e1420] border border-[#243247] rounded-2xl shadow-2xl p-8 flex flex-col items-center gap-6">
+      <div className="w-full max-w-[820px] bg-[#0e1420] border border-[#243247] rounded-2xl shadow-2xl p-8 flex flex-col items-center gap-6">
         {/* Brand Header */}
         <div className="flex items-center gap-4">
           <img
@@ -84,13 +100,13 @@ export function RegionPickerModal() {
           />
         </div>
 
-        {/* Simplified 4 Region Cards with Icons */}
-        <div className="w-full grid grid-cols-2 gap-4">
+        {/* Simplified 5 Region Cards with Icons */}
+        <div className="w-full grid grid-cols-6 gap-4">
           {/* Brain */}
           <button
             disabled={isLoading}
             onClick={() => void loadAnatomy('brain')}
-            className="group flex flex-col items-center justify-center gap-3 bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-cyan-400/70 rounded-xl p-6 transition-all disabled:opacity-50"
+            className="col-span-2 group flex flex-col items-center justify-center gap-3 bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-cyan-400/70 rounded-xl p-6 transition-all disabled:opacity-50"
           >
             <Brain className="w-11 h-11 text-cyan-300 group-hover:scale-105 transition-transform" strokeWidth={1.75} />
             <span className="text-lg font-bold text-white group-hover:text-cyan-200 transition-colors">
@@ -98,8 +114,32 @@ export function RegionPickerModal() {
             </span>
           </button>
 
+          {/* Shoulder */}
+          <button
+            disabled={isLoading}
+            onClick={() => void loadAnatomy('shoulder')}
+            className="col-span-2 group flex flex-col items-center justify-center gap-3 bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-violet-400/70 rounded-xl p-6 transition-all disabled:opacity-50"
+          >
+            <ShoulderIcon className="w-11 h-11 text-violet-300 group-hover:scale-105 transition-transform" />
+            <span className="text-lg font-bold text-white group-hover:text-violet-200 transition-colors">
+              Shoulder
+            </span>
+          </button>
+
+          {/* Knee */}
+          <button
+            disabled={isLoading}
+            onClick={() => void loadAnatomy('knee')}
+            className="col-span-2 group flex flex-col items-center justify-center gap-3 bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-emerald-400/70 rounded-xl p-6 transition-all disabled:opacity-50"
+          >
+            <KneeIcon className="w-11 h-11 text-emerald-300 group-hover:scale-105 transition-transform" />
+            <span className="text-lg font-bold text-white group-hover:text-emerald-200 transition-colors">
+              Knee
+            </span>
+          </button>
+
           {/* Spine */}
-          <div className="bg-[#090d14] border border-[#1f2937] rounded-xl p-5 flex flex-col items-center justify-center gap-3">
+          <div className="col-span-3 bg-[#090d14] border border-[#1f2937] rounded-xl p-5 flex flex-col items-center justify-center gap-3">
             <div className="flex items-center gap-2.5">
               <SpineIcon className="w-9 h-9 text-amber-300" />
               <span className="text-lg font-bold text-white">Spine</span>
@@ -129,23 +169,11 @@ export function RegionPickerModal() {
             </div>
           </div>
 
-          {/* Knee */}
-          <button
-            disabled={isLoading}
-            onClick={() => void loadAnatomy('knee')}
-            className="group flex flex-col items-center justify-center gap-3 bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-emerald-400/70 rounded-xl p-6 transition-all disabled:opacity-50"
-          >
-            <KneeIcon className="w-11 h-11 text-emerald-300 group-hover:scale-105 transition-transform" />
-            <span className="text-lg font-bold text-white group-hover:text-emerald-200 transition-colors">
-              Knee
-            </span>
-          </button>
-
           {/* Abdomen */}
           <button
             disabled={isLoading}
             onClick={() => void loadAnatomy('abdomen')}
-            className="group flex flex-col items-center justify-center gap-3 bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-sky-400/70 rounded-xl p-6 transition-all disabled:opacity-50"
+            className="col-span-3 group flex flex-col items-center justify-center gap-3 bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-sky-400/70 rounded-xl p-6 transition-all disabled:opacity-50"
           >
             <AbdomenIcon className="w-11 h-11 text-sky-300 group-hover:scale-105 transition-transform" />
             <span className="text-lg font-bold text-white group-hover:text-sky-200 transition-colors">

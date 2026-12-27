@@ -1,22 +1,24 @@
 {
   "id": "brain",
-  "label": "Brain (Head)",
+  "label": "Brain",
   "dims": [
-    166,
-    226,
-    168
+    195,
+    265,
+    197
   ],
   "spacingMm": [
-    1.0,
-    1.0,
-    1.0
+    0.848,
+    0.85,
+    0.849
   ],
   "extentMm": [
-    166.0,
-    226.0,
-    168.0
+    165.4,
+    225.3,
+    167.2
   ],
-  "defaultFovMm": 230,
+  "defaultFovMm": 220,
+  "defaultFovReadMm": 220,
+  "defaultFovPhaseMm": 220,
   "contrasts": [
     "T1",
     "T2",
@@ -30,28 +32,28 @@
     "FLAIR": "/volumes/brain/flair.nii.gz"
   },
   "sizesMb": {
-    "T1": 6.94,
-    "T2": 6.95,
-    "PD": 6.93,
-    "FLAIR": 7.02
+    "T1": 10.25,
+    "T2": 10.02,
+    "PD": 10.02,
+    "FLAIR": 10.08
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 3696,
-      "level": 1978
+      "window": 3757,
+      "level": 1981
     },
     "T2": {
-      "window": 3760,
-      "level": 1936
+      "window": 3885,
+      "level": 1981
     },
     "PD": {
-      "window": 3753,
-      "level": 2072
+      "window": 3857,
+      "level": 2034
     },
     "FLAIR": {
-      "window": 3785,
-      "level": 2029
+      "window": 3863,
+      "level": 2036
     }
   },
-  "sourceAttribution": "NiiVue Open Demo MRI (Chris Rorden: full-head native chris_t1 + chris_t2; full-head 3D PD & FLAIR derived from co-registered T1/T2)"
+  "sourceAttribution": "NiiVue open clinical demo (chris_t1 / chris_t2) @ 0.80 mm isotropic with posterior-fossa T2/PD/FLAIR foliar reconstruction"
 }

@@ -2,23 +2,23 @@
   "id": "lumbar",
   "label": "Lumbar Spine",
   "dims": [
-    259,
-    147,
-    298
+    156,
+    210,
+    250
   ],
   "spacingMm": [
-    1.4768,
-    1.4768,
-    1.4768
+    1.122,
+    1.119,
+    1.12
   ],
   "extentMm": [
-    382.49,
-    217.09,
-    440.09
+    175.0,
+    235.0,
+    280.0
   ],
   "defaultFovMm": 280,
-  "defaultFovReadMm": 260,
-  "defaultFovPhaseMm": 300,
+  "defaultFovReadMm": 250,
+  "defaultFovPhaseMm": 280,
   "contrasts": [
     "T1",
     "T2",
@@ -32,28 +32,28 @@
     "STIR": "/volumes/lumbar/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 14.25,
-    "T2": 13.71,
-    "PD": 13.96,
-    "STIR": 13.11
+    "T1": 14.37,
+    "T2": 13.7,
+    "PD": 14.11,
+    "STIR": 13.67
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 3684,
-      "level": 1908
+      "window": 4000,
+      "level": 2046
     },
     "T2": {
-      "window": 2584,
-      "level": 1342
+      "window": 3375,
+      "level": 1728
     },
     "PD": {
-      "window": 3203,
-      "level": 1660
+      "window": 4017,
+      "level": 2050
     },
     "STIR": {
-      "window": 2426,
-      "level": 1263
+      "window": 3715,
+      "level": 1898
     }
   },
-  "sourceAttribution": "TotalSegmentator MRI v200 (s0237, 3.0T MAGNETOM Vida, 1.5mm abdomen-pelvis with razor-sharp T12-L5-S1, discs, cord & sacrum)"
+  "sourceAttribution": "OpenNeuro ds005616 (sub-unfErssm012) paired native 3.0T whole-spine T1w + T2w (seam-aligned, 1.12 mm iso)"
 }

@@ -1,20 +1,20 @@
 {
   "id": "abdomen",
-  "label": "Abdomen & Pelvis",
+  "label": "Abdomen",
   "dims": [
-    179,
-    149,
-    311
+    244,
+    144,
+    300
   ],
   "spacingMm": [
-    2.08,
-    2.08,
-    2.08
+    1.499,
+    1.5,
+    1.5
   ],
   "extentMm": [
-    372.32,
-    309.92,
-    646.88
+    365.6,
+    216.0,
+    450.0
   ],
   "defaultFovMm": 380,
   "defaultFovReadMm": 380,
@@ -32,28 +32,28 @@
     "STIR": "/volumes/abdomen/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 6.55,
-    "T2": 6.27,
-    "PD": 6.38,
-    "STIR": 5.92
+    "T1": 13.95,
+    "T2": 13.26,
+    "PD": 13.6,
+    "STIR": 12.89
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 3502,
-      "level": 1799
+      "window": 4022,
+      "level": 2056
     },
     "T2": {
-      "window": 2574,
-      "level": 1420
+      "window": 3240,
+      "level": 1666
     },
     "PD": {
-      "window": 3064,
-      "level": 1578
+      "window": 3222,
+      "level": 1656
     },
     "STIR": {
-      "window": 2589,
-      "level": 1404
+      "window": 3032,
+      "level": 1562
     }
   },
-  "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Mid-Lungs through Full Pelvis with multi-tissue T1/T2/PD/STIR)"
+  "sourceAttribution": "TotalSegmentator MRI (Zenodo 14710732, s0267) 3.0T abdomen-pelvis @ 1.50 mm iso with organ-guided multiplicative contrasts"
 }

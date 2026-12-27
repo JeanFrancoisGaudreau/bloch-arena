@@ -7,9 +7,9 @@ export type Mat4 = [
   number, number, number, number
 ];
 
-export type AnatomyId = 'brain' | 'spine' | 'knee' | 'abdomen';
+export type AnatomyId = 'brain' | 'spine' | 'shoulder' | 'knee' | 'abdomen';
 export type SpineScoutType = 'cervical' | 'thoracic' | 'lumbar';
-export type VolumeId = 'brain' | 'cervical' | 'thoracic' | 'lumbar' | 'knee' | 'abdomen';
+export type VolumeId = 'brain' | 'cervical' | 'thoracic' | 'lumbar' | 'shoulder' | 'knee' | 'abdomen';
 export type ContrastType = 'T1' | 'T2' | 'PD' | 'FLAIR' | 'STIR';
 export type StandardPlane = 'axial' | 'sagittal' | 'coronal';
 export type OversamplingOption = 0 | 0.5 | 1.0;

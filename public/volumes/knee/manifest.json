@@ -1,24 +1,24 @@
 {
   "id": "knee",
-  "label": "Knee (Full 3D)",
+  "label": "Knee",
   "dims": [
-    180,
-    180,
-    188
+    123,
+    231,
+    231
   ],
   "spacingMm": [
-    0.95,
-    0.95,
-    0.95
+    0.781,
+    0.779,
+    0.779
   ],
   "extentMm": [
-    171.0,
-    171.0,
-    178.6
+    96.0,
+    180.0,
+    180.0
   ],
-  "defaultFovMm": 180,
-  "defaultFovReadMm": 180,
-  "defaultFovPhaseMm": 180,
+  "defaultFovMm": 160,
+  "defaultFovReadMm": 160,
+  "defaultFovPhaseMm": 160,
   "contrasts": [
     "T1",
     "T2",
@@ -32,28 +32,28 @@
     "STIR": "/volumes/knee/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 4.96,
-    "T2": 4.94,
-    "PD": 4.96,
-    "STIR": 5.07
+    "T1": 6.62,
+    "T2": 6.51,
+    "PD": 6.24,
+    "STIR": 6.79
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 3992,
-      "level": 2078
+      "window": 3273,
+      "level": 1696
     },
     "T2": {
-      "window": 4020,
-      "level": 2070
+      "window": 3854,
+      "level": 1978
     },
     "PD": {
-      "window": 3981,
-      "level": 2082
+      "window": 3448,
+      "level": 1791
     },
     "STIR": {
-      "window": 4010,
-      "level": 2073
+      "window": 3954,
+      "level": 2028
     }
   },
-  "sourceAttribution": "micheal22/knee-mri-demo-data (in-vivo clinical knee, fused SAG PD + AX PD FS + COR PD FS + SAG T2 FS, 178mm S-I)"
+  "sourceAttribution": "TotalSegmentator MRI (Zenodo 14710732, s0475) 3.0T high-resolution 3D knee resampled to 0.78 mm isotropic"
 }
