@@ -177,31 +177,27 @@ const buildScoutStack = (
 ): AcquiredStack => {
   const [ex, ey, ez] = manifest.extentMm;
 
+  // Shared square localizer FOV guarantees identical pxPerMm scale across Sag/Cor/Ax scouts
+  // so anatomical dimensions match across all 3 viewports (e.g. Brain height on Sag vs Cor).
+  const sharedScoutFovMm = Math.round(Math.max(ex, ey, ez) * 1.05);
+  const fovRead = sharedScoutFovMm;
+  const fovPhase = sharedScoutFovMm;
+
   let extentAlongNormal = ez;
-  let fovRead = ex * 1.04;
-  let fovPhase = ey * 1.04;
   if (plane === 'sagittal') {
     extentAlongNormal =
       volumeId === 'cervical' || volumeId === 'thoracic' || volumeId === 'lumbar'
         ? Math.min(ex, 160)
         : ex;
-    fovRead = ey * 1.04;
-    fovPhase = ez * 1.04;
   } else if (plane === 'coronal') {
     extentAlongNormal = ey;
-    fovRead = ex * 1.04;
-    fovPhase = ez * 1.04;
   } else {
     extentAlongNormal = ez;
-    fovRead = ex * 1.04;
-    fovPhase = ey * 1.04;
   }
 
-  // Lower-resolution soft clinical localizers across ALL exams (cap longest axis at 108 px)
-  const longestMm = Math.max(fovRead, fovPhase);
-  const pxScale = Math.min(1, 108 / Math.max(1, longestMm));
-  const outW = Math.max(64, Math.round(fovRead * pxScale));
-  const outH = Math.max(64, Math.round(fovPhase * pxScale));
+  // Lower-resolution soft clinical localizers across ALL exams (112 x 112 square)
+  const outW = 112;
+  const outH = 112;
 
   const numSlices = 23;
   const sliceThickness = 5.0;

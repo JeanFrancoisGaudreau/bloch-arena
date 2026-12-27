@@ -60,19 +60,19 @@
     "id": "cervical",
     "label": "Cervical Spine",
     "dims": [
-      255,
-      175,
-      251
+      260,
+      174,
+      228
     ],
     "spacingMm": [
-      1.144,
-      1.144,
-      1.144
+      1.08,
+      1.08,
+      1.08
     ],
     "extentMm": [
-      291.72,
-      200.2,
-      287.14
+      280.8,
+      187.92,
+      246.24
     ],
     "defaultFovMm": 230,
     "defaultFovReadMm": 220,
@@ -90,48 +90,48 @@
       "STIR": "/volumes/cervical/stir.nii.gz"
     },
     "sizesMb": {
-      "T1": 11.45,
-      "T2": 10.31,
-      "PD": 10.39,
-      "STIR": 10.1
+      "T1": 7.33,
+      "T2": 7.01,
+      "PD": 7.1,
+      "STIR": 6.78
     },
     "defaultWindowLevel": {
       "T1": {
-        "window": 3817,
-        "level": 1968
+        "window": 3590,
+        "level": 1862
       },
       "T2": {
-        "window": 3920,
-        "level": 2037
+        "window": 2588,
+        "level": 1392
       },
       "PD": {
-        "window": 3897,
-        "level": 2030
+        "window": 3129,
+        "level": 1682
       },
       "STIR": {
-        "window": 2302,
-        "level": 1230
+        "window": 2387,
+        "level": 1290
       }
     },
-    "sourceAttribution": "TotalSegmentator MRI v200 Head-Neck 3D (s0460, Zenodo 14710732, lower brain through upper lungs & shoulders)"
+    "sourceAttribution": "TotalSegmentator MRI v200 (s0283, 3.0T MAGNETOM Vida, 0.9mm native head-neck with exact discs, cord & vertebrae masks)"
   },
   "thoracic": {
     "id": "thoracic",
     "label": "Thoracic Spine",
     "dims": [
-      222,
-      184,
-      220
+      212,
+      178,
+      213
     ],
     "spacingMm": [
-      1.6765,
-      1.6765,
-      1.6765
+      1.7306,
+      1.7306,
+      1.7306
     ],
     "extentMm": [
-      372.18,
-      308.47,
-      368.83
+      366.88,
+      308.04,
+      368.61
     ],
     "defaultFovMm": 290,
     "defaultFovReadMm": 260,
@@ -149,48 +149,48 @@
       "STIR": "/volumes/thoracic/stir.nii.gz"
     },
     "sizesMb": {
-      "T1": 6.63,
-      "T2": 5.96,
-      "PD": 6.46,
-      "STIR": 5.81
+      "T1": 5.77,
+      "T2": 5.42,
+      "PD": 5.58,
+      "STIR": 5.06
     },
     "defaultWindowLevel": {
       "T1": {
-        "window": 4030,
-        "level": 2067
+        "window": 3438,
+        "level": 1766
       },
       "T2": {
-        "window": 3910,
-        "level": 2103
+        "window": 2548,
+        "level": 1352
       },
       "PD": {
-        "window": 4016,
-        "level": 2071
+        "window": 3010,
+        "level": 1551
       },
       "STIR": {
-        "window": 2000,
-        "level": 1149
+        "window": 2575,
+        "level": 1367
       }
     },
-    "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Z-equalized thoracic spine, lungs, ribs & cord)"
+    "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Z-equalized thoracic spine, lungs, discs, cord & dark flow-void vessels)"
   },
   "lumbar": {
     "id": "lumbar",
     "label": "Lumbar Spine",
     "dims": [
-      222,
-      184,
-      210
+      259,
+      147,
+      298
     ],
     "spacingMm": [
-      1.6765,
-      1.6765,
-      1.6765
+      1.4768,
+      1.4768,
+      1.4768
     ],
     "extentMm": [
-      372.18,
-      308.47,
-      352.06
+      382.49,
+      217.09,
+      440.09
     ],
     "defaultFovMm": 280,
     "defaultFovReadMm": 260,
@@ -208,30 +208,30 @@
       "STIR": "/volumes/lumbar/stir.nii.gz"
     },
     "sizesMb": {
-      "T1": 6.67,
-      "T2": 6.48,
-      "PD": 6.56,
-      "STIR": 6.3
+      "T1": 14.25,
+      "T2": 13.71,
+      "PD": 13.96,
+      "STIR": 13.11
     },
     "defaultWindowLevel": {
       "T1": {
-        "window": 3850,
-        "level": 2098
+        "window": 3684,
+        "level": 1908
       },
       "T2": {
-        "window": 3872,
-        "level": 2104
+        "window": 2584,
+        "level": 1342
       },
       "PD": {
-        "window": 3846,
-        "level": 2105
+        "window": 3203,
+        "level": 1660
       },
       "STIR": {
-        "window": 1974,
-        "level": 1162
+        "window": 2426,
+        "level": 1263
       }
     },
-    "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Z-equalized lumbar spine, kidneys, liver, psoas & sacrum)"
+    "sourceAttribution": "TotalSegmentator MRI v200 (s0237, 3.0T MAGNETOM Vida, 1.5mm abdomen-pelvis with razor-sharp T12-L5-S1, discs, cord & sacrum)"
   },
   "knee": {
     "id": "knee",
@@ -268,26 +268,26 @@
     },
     "sizesMb": {
       "T1": 4.96,
-      "T2": 5.23,
-      "PD": 5.0,
-      "STIR": 5.18
+      "T2": 4.94,
+      "PD": 4.96,
+      "STIR": 5.07
     },
     "defaultWindowLevel": {
       "T1": {
-        "window": 3904,
-        "level": 2046
+        "window": 3992,
+        "level": 2078
       },
       "T2": {
-        "window": 3892,
-        "level": 2038
+        "window": 4020,
+        "level": 2070
       },
       "PD": {
-        "window": 3909,
-        "level": 2047
+        "window": 3981,
+        "level": 2082
       },
       "STIR": {
-        "window": 3886,
-        "level": 2021
+        "window": 4010,
+        "level": 2073
       }
     },
     "sourceAttribution": "micheal22/knee-mri-demo-data (in-vivo clinical knee, fused SAG PD + AX PD FS + COR PD FS + SAG T2 FS, 178mm S-I)"
@@ -296,21 +296,23 @@
     "id": "abdomen",
     "label": "Abdomen & Pelvis",
     "dims": [
-      196,
-      147,
-      308
+      179,
+      149,
+      311
     ],
     "spacingMm": [
-      2.1,
-      2.1,
-      2.1
+      2.08,
+      2.08,
+      2.08
     ],
     "extentMm": [
-      411.6,
-      308.7,
-      646.8
+      372.32,
+      309.92,
+      646.88
     ],
-    "defaultFovMm": 395,
+    "defaultFovMm": 380,
+    "defaultFovReadMm": 380,
+    "defaultFovPhaseMm": 380,
     "contrasts": [
       "T1",
       "T2",
@@ -324,29 +326,29 @@
       "STIR": "/volumes/abdomen/stir.nii.gz"
     },
     "sizesMb": {
-      "T1": 7.17,
-      "T2": 6.57,
-      "PD": 6.69,
-      "STIR": 6.65
+      "T1": 6.55,
+      "T2": 6.27,
+      "PD": 6.38,
+      "STIR": 5.92
     },
     "defaultWindowLevel": {
       "T1": {
-        "window": 3980,
-        "level": 2066
+        "window": 3502,
+        "level": 1799
       },
       "T2": {
-        "window": 3952,
-        "level": 2090
+        "window": 2574,
+        "level": 1420
       },
       "PD": {
-        "window": 3866,
-        "level": 2116
+        "window": 3064,
+        "level": 1578
       },
       "STIR": {
-        "window": 3661,
-        "level": 2178
+        "window": 2589,
+        "level": 1404
       }
     },
-    "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Mid-Lungs through Full Pelvis)"
+    "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Mid-Lungs through Full Pelvis with multi-tissue T1/T2/PD/STIR)"
   }
 }

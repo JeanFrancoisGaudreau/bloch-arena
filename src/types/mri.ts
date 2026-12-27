@@ -129,6 +129,7 @@ export interface SequenceKPIs {
   /** Total relative SNR including TR/TE/TI signal efficiency */
   snrRel: number;
   snrPercent: number;
+  isNexDiminishingReturns: boolean;
   scanTimeSeconds: number;
   scanTimeFormatted: string;
   trMs: number;
@@ -172,6 +173,7 @@ export interface ProtocolSequence {
   name: string;
   status: SequenceStatus;
   params: SequenceParams;
+  initialParams?: SequenceParams;
   acquiredStackId?: string;
   modifiedSinceAcquire?: boolean;
   progress: number;

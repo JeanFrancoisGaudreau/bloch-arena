@@ -2,19 +2,19 @@
   "id": "cervical",
   "label": "Cervical Spine",
   "dims": [
-    255,
-    175,
-    251
+    260,
+    174,
+    228
   ],
   "spacingMm": [
-    1.144,
-    1.144,
-    1.144
+    1.08,
+    1.08,
+    1.08
   ],
   "extentMm": [
-    291.72,
-    200.2,
-    287.14
+    280.8,
+    187.92,
+    246.24
   ],
   "defaultFovMm": 230,
   "defaultFovReadMm": 220,
@@ -32,28 +32,28 @@
     "STIR": "/volumes/cervical/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 11.45,
-    "T2": 10.31,
-    "PD": 10.39,
-    "STIR": 10.1
+    "T1": 7.33,
+    "T2": 7.01,
+    "PD": 7.1,
+    "STIR": 6.78
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 3817,
-      "level": 1968
+      "window": 3590,
+      "level": 1862
     },
     "T2": {
-      "window": 3920,
-      "level": 2037
+      "window": 2588,
+      "level": 1392
     },
     "PD": {
-      "window": 3897,
-      "level": 2030
+      "window": 3129,
+      "level": 1682
     },
     "STIR": {
-      "window": 2302,
-      "level": 1230
+      "window": 2387,
+      "level": 1290
     }
   },
-  "sourceAttribution": "TotalSegmentator MRI v200 Head-Neck 3D (s0460, Zenodo 14710732, lower brain through upper lungs & shoulders)"
+  "sourceAttribution": "TotalSegmentator MRI v200 (s0283, 3.0T MAGNETOM Vida, 0.9mm native head-neck with exact discs, cord & vertebrae masks)"
 }

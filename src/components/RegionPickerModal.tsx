@@ -1,8 +1,53 @@
 import { useRef } from 'react';
-import { FolderOpen, LogOut, Users } from 'lucide-react';
+import { Brain, FolderOpen, LogOut, Users } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useExamStore } from '../store/useExamStore';
 import { assetUrl } from '../utils/assetUrl';
+
+function SpineIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <rect x="18" y="4" width="12" height="5.5" rx="2" />
+      <rect x="17" y="12" width="14" height="5.5" rx="2" />
+      <rect x="16" y="20" width="16" height="6" rx="2" />
+      <rect x="15.5" y="28.5" width="17" height="6.2" rx="2" />
+      <path d="M17 37.5 L31 37.5 L26.5 44 L21.5 44 Z" />
+      <path d="M12 7 L18 7 M30 7 L36 7 M11 15 L17 15 M31 15 L37 15 M10 23 L16 23 M32 23 L38 23 M10 31.5 L15.5 31.5 M32.5 31.5 L38 31.5" opacity="0.65" />
+    </svg>
+  );
+}
+
+function KneeIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      {/* Femur */}
+      <path d="M18 4 V16 C15 17 14 21 17 23 C19.5 24.5 21.5 23 23 22 C24.5 23 26.5 24.5 29 23 C32 21 31 17 28 16 V4" />
+      {/* Patella */}
+      <ellipse cx="35.5" cy="21" rx="3.2" ry="4.6" opacity="0.85" />
+      {/* Tibia */}
+      <path d="M16 27.5 C19.5 26 26.5 26 30 27.5 L27.5 33 V44 M18.5 44 V33 L16 27.5" />
+      {/* Joint space / meniscus line */}
+      <path d="M17 25.2 Q23 26.6 29 25.2" opacity="0.6" strokeDasharray="2 2" />
+    </svg>
+  );
+}
+
+function AbdomenIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      {/* Torso silhouette */}
+      <path d="M11 6 C9 15 8 24 10 34 C11 38 13 42 16 44 M37 6 C39 15 40 24 38 34 C37 38 35 42 32 44" opacity="0.55" />
+      {/* Liver */}
+      <path d="M14 14 C18 11 26 12 29 14 C25 18 19 22 14 20 Z" />
+      {/* Kidneys */}
+      <path d="M18 26 C15 26 14 29 15.5 31.5 C17 33.5 19.5 32.5 19.5 30 C19.5 28 19.5 26 18 26 Z" opacity="0.9" />
+      <path d="M30 26 C33 26 34 29 32.5 31.5 C31 33.5 28.5 32.5 28.5 30 C28.5 28 28.5 26 30 26 Z" opacity="0.9" />
+      {/* Spine center & pelvis curve */}
+      <line x1="24" y1="18" x2="24" y2="39" opacity="0.45" strokeDasharray="2 3" />
+      <path d="M15 39 Q24 44 33 39" opacity="0.7" />
+    </svg>
+  );
+}
 
 export function RegionPickerModal() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -24,74 +69,60 @@ export function RegionPickerModal() {
 
   return (
     <div className="fixed inset-0 z-50 bg-[#06090f]/94 backdrop-blur-md flex items-center justify-center p-6">
-      <div className="w-full max-w-[780px] bg-[#0e1420] border border-[#243247] rounded-2xl shadow-2xl p-8 flex flex-col items-center gap-6">
-        {/* Custom Brand Icon + Wordmark Graphic (no text lettering) */}
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex items-center gap-4">
-            <img
-              src={assetUrl('kspace-studio-icon.png')}
-              alt="K-Space Studio icon"
-              className="w-16 h-16 rounded-2xl object-contain drop-shadow-lg"
-            />
-            <img
-              src={assetUrl('kspace-studio-wordmark.png')}
-              alt="K-Space Studio"
-              className="h-14 w-auto object-contain drop-shadow"
-            />
-          </div>
-          <p className="text-xs font-mono uppercase tracking-[0.2em] text-cyan-300/80">
-            Select an anatomical region to start simulation
-          </p>
+      <div className="w-full max-w-[740px] bg-[#0e1420] border border-[#243247] rounded-2xl shadow-2xl p-8 flex flex-col items-center gap-6">
+        {/* Brand Header */}
+        <div className="flex items-center gap-4">
+          <img
+            src={assetUrl('kspace-studio-icon.png')}
+            alt="K-Space Studio icon"
+            className="w-16 h-16 rounded-2xl object-contain drop-shadow-lg"
+          />
+          <img
+            src={assetUrl('kspace-studio-wordmark.png')}
+            alt="K-Space Studio"
+            className="h-14 w-auto object-contain drop-shadow"
+          />
         </div>
 
-        {/* 4 Region Cards */}
-        <div className="w-full grid grid-cols-2 gap-3.5">
+        {/* Simplified 4 Region Cards with Icons */}
+        <div className="w-full grid grid-cols-2 gap-4">
           {/* Brain */}
           <button
             disabled={isLoading}
             onClick={() => void loadAnatomy('brain')}
-            className="group text-left bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-amber-500/70 rounded-xl p-5 transition-all disabled:opacity-50"
+            className="group flex flex-col items-center justify-center gap-3 bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-cyan-400/70 rounded-xl p-6 transition-all disabled:opacity-50"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-base font-bold text-white group-hover:text-amber-300 transition-colors">
-                Brain
-              </span>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                1.0 mm iso
-              </span>
-            </div>
-            <p className="text-[11px] font-mono text-slate-400 mt-2">
-              Full head 3D T1/T2/PD/FLAIR · AC-PC &amp; oblique neuro planning
-            </p>
+            <Brain className="w-11 h-11 text-cyan-300 group-hover:scale-105 transition-transform" strokeWidth={1.75} />
+            <span className="text-lg font-bold text-white group-hover:text-cyan-200 transition-colors">
+              Brain
+            </span>
           </button>
 
-          {/* Spine with 3 direct scout buttons */}
-          <div className="bg-[#090d14] border border-[#1f2937] rounded-xl p-5 flex flex-col justify-between gap-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-base font-bold text-white">Spine</span>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                3 Regions
-              </span>
+          {/* Spine */}
+          <div className="bg-[#090d14] border border-[#1f2937] rounded-xl p-5 flex flex-col items-center justify-center gap-3">
+            <div className="flex items-center gap-2.5">
+              <SpineIcon className="w-9 h-9 text-amber-300" />
+              <span className="text-lg font-bold text-white">Spine</span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="w-full grid grid-cols-3 gap-1.5">
               <button
                 disabled={isLoading}
                 onClick={() => void loadAnatomy('spine', 'cervical')}
-                className="py-2 px-1.5 rounded-lg bg-[#111827] hover:bg-cyan-500 hover:text-slate-950 border border-cyan-500/40 text-cyan-200 text-[10.5px] font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
+                className="py-2 px-1 rounded-lg bg-[#111827] hover:bg-cyan-500 hover:text-slate-950 border border-cyan-500/40 text-cyan-200 text-[11px] font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
               >
                 Cervical Scout
               </button>
               <button
                 disabled={isLoading}
                 onClick={() => void loadAnatomy('spine', 'thoracic')}
-                className="py-2 px-1.5 rounded-lg bg-[#111827] hover:bg-cyan-500 hover:text-slate-950 border border-cyan-500/40 text-cyan-200 text-[10.5px] font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
+                className="py-2 px-1 rounded-lg bg-[#111827] hover:bg-cyan-500 hover:text-slate-950 border border-cyan-500/40 text-cyan-200 text-[11px] font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
               >
                 Thoracic Scout
               </button>
               <button
                 disabled={isLoading}
                 onClick={() => void loadAnatomy('spine', 'lumbar')}
-                className="py-2 px-1.5 rounded-lg bg-[#111827] hover:bg-cyan-500 hover:text-slate-950 border border-cyan-500/40 text-cyan-200 text-[10.5px] font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
+                className="py-2 px-1 rounded-lg bg-[#111827] hover:bg-cyan-500 hover:text-slate-950 border border-cyan-500/40 text-cyan-200 text-[11px] font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
               >
                 Lumbar Scout
               </button>
@@ -102,38 +133,24 @@ export function RegionPickerModal() {
           <button
             disabled={isLoading}
             onClick={() => void loadAnatomy('knee')}
-            className="group text-left bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-amber-500/70 rounded-xl p-5 transition-all disabled:opacity-50"
+            className="group flex flex-col items-center justify-center gap-3 bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-emerald-400/70 rounded-xl p-6 transition-all disabled:opacity-50"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-base font-bold text-white group-hover:text-amber-300 transition-colors">
-                Knee
-              </span>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                0.95 mm iso
-              </span>
-            </div>
-            <p className="text-[11px] font-mono text-slate-400 mt-2">
-              In-vivo femur to tibia · Complete 360° axial &amp; ACL/meniscus planning
-            </p>
+            <KneeIcon className="w-11 h-11 text-emerald-300 group-hover:scale-105 transition-transform" />
+            <span className="text-lg font-bold text-white group-hover:text-emerald-200 transition-colors">
+              Knee
+            </span>
           </button>
 
           {/* Abdomen */}
           <button
             disabled={isLoading}
             onClick={() => void loadAnatomy('abdomen')}
-            className="group text-left bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-amber-500/70 rounded-xl p-5 transition-all disabled:opacity-50"
+            className="group flex flex-col items-center justify-center gap-3 bg-[#090d14] hover:bg-[#131d2e] border border-[#1f2937] hover:border-sky-400/70 rounded-xl p-6 transition-all disabled:opacity-50"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-base font-bold text-white group-hover:text-amber-300 transition-colors">
-                Abdomen
-              </span>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                Full Torso
-              </span>
-            </div>
-            <p className="text-[11px] font-mono text-slate-400 mt-2">
-              Mid-lungs through full pelvis · Liver, kidneys, bowel &amp; pelvic floor
-            </p>
+            <AbdomenIcon className="w-11 h-11 text-sky-300 group-hover:scale-105 transition-transform" />
+            <span className="text-lg font-bold text-white group-hover:text-sky-200 transition-colors">
+              Abdomen
+            </span>
           </button>
         </div>
 

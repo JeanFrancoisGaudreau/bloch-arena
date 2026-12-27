@@ -44,29 +44,33 @@ export const buildTissueModelFromVolumes = (vols: {
     }
 
     // Fluid probability: bright on T2, dark on T1 (and suppressed on FLAIR for Brain)
-    let wFluid = sigmoid((v2 - 0.56) * 10) * sigmoid((0.40 - v1) * 9);
+    let wFluid = sigmoid((v2 - 0.54) * 10) * sigmoid((v2 - v1 - 0.22) * 11);
     if (irKind === 'FLAIR') {
       wFluid = Math.max(wFluid, sigmoid((v2 - 0.48) * 10) * sigmoid((v2 - vi - 0.22) * 11));
     }
 
-    // Fat/marrow probability: bright on T1, lower on STIR/fat-sat
-    let wFat = sigmoid((v1 - 0.62) * 10) * sigmoid((0.68 - v2) * 6);
+    // Fat/marrow probability: bright on T1, strongly suppressed on STIR
+    let wFat = sigmoid((v1 - 0.58) * 10) * sigmoid((0.72 - v2) * 6);
     if (irKind === 'STIR') {
-      wFat = Math.max(wFat * 0.6, sigmoid((v1 - 0.50) * 10) * sigmoid((v1 - vi - 0.22) * 10));
+      wFat = Math.max(wFat * 0.7, sigmoid((v1 - 0.52) * 11) * sigmoid((v1 - vi - 0.22) * 11));
     }
 
-    if (wFluid > 0.5) wFat *= 1 - wFluid;
+    if (wFluid > 0.45 && wFluid >= wFat) {
+      wFat *= 1 - wFluid;
+    } else if (wFat > 0.45) {
+      wFluid *= 1 - wFat;
+    }
 
-    // Soft-tissue T1 & T2 mapped smoothly from real intensity ratios
-    const softT1 = 480 + (1 - clamp(v1 * 1.08, 0, 1)) * 880;
-    const softT2 = 34 + clamp(v2 * 1.05, 0, 1) * 86;
+    // Soft-tissue T1 & T2 mapped across wider clinical ranges so TR/TE strongly separate liver, spleen, kidney, disc, muscle
+    const softT1 = 340 + (1 - clamp(v1 * 1.12, 0, 1)) * 1120;
+    const softT2 = 26 + clamp(v2 * 1.12, 0, 1) * 130;
 
     const wSoft = clamp(1 - wFluid - wFat, 0, 1);
-    const estT1 = wSoft * softT1 + wFat * 231 + wFluid * 3550;
-    const estT2 = wSoft * softT2 + wFat * 68 + wFluid * 1750;
+    const estT1 = wSoft * softT1 + wFat * 250 + wFluid * 3400;
+    const estT2 = wSoft * softT2 + wFat * 68 + wFluid * 1600;
 
     const softRho = clamp(0.45 * vp + 0.30 * v1 + 0.32 * v2, 0.02, 1.0);
-    const estRho = clamp(wSoft * softRho + wFat * (0.72 + 0.28 * v1) + wFluid * (0.86 + 0.14 * v2), 0, 1);
+    const estRho = clamp(wSoft * softRho + wFat * (0.76 + 0.24 * v1) + wFluid * (0.90 + 0.10 * v2), 0, 1);
 
     rho[i] = Math.round(estRho * 4095);
     t1Ms[i] = Math.round(clamp(estT1, 180, 3800));

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Loader2 } from 'lucide-react';
 import { TopHeaderBar } from './components/TopHeaderBar';
 import { ProtocolSidebar } from './components/ProtocolSidebar';
 import { PlanningViewport } from './components/PlanningViewport';
@@ -24,6 +24,14 @@ export function App() {
   const isLoadingAnatomy = useExamStore((s) => s.isLoadingAnatomy);
   const loadError = useExamStore((s) => s.loadError);
   const loadAnatomy = useExamStore((s) => s.loadAnatomy);
+  const pendingUnmodifiedSeqId = useExamStore((s) => s.pendingUnmodifiedSeqId);
+  const sequences = useExamStore((s) => s.sequences);
+  const confirmUnmodifiedAcquire = useExamStore((s) => s.confirmUnmodifiedAcquire);
+  const cancelUnmodifiedAcquire = useExamStore((s) => s.cancelUnmodifiedAcquire);
+
+  const pendingSeq = pendingUnmodifiedSeqId
+    ? sequences.find((s) => s.id === pendingUnmodifiedSeqId) ?? null
+    : null;
 
   useEffect(() => {
     void restoreSession();
@@ -114,6 +122,39 @@ export function App() {
 
       {showRegionPicker && <RegionPickerModal />}
       {showAdminUsersModal && authUser.role === 'admin' && <AdminUsersModal />}
+
+      {/* Unmodified Sequence Acquisition Warning Popup */}
+      {pendingSeq && (
+        <div className="fixed inset-0 z-[70] bg-[#06090f]/80 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="w-full max-w-[440px] bg-[#0e1420] border border-amber-500/45 rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-500/40 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5 text-amber-400" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-white">No Modification Made</h2>
+                <p className="text-xs text-slate-300 leading-relaxed mt-1.5">
+                  No modification has been made to <span className="font-semibold text-amber-300">{pendingSeq.name}</span>. Are you sure you want to proceed and acquire this sequence with its default parameters and planning box?
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#1f2937]">
+              <button
+                onClick={cancelUnmodifiedAcquire}
+                className="px-4 py-2 rounded-lg bg-[#111827] hover:bg-[#1e293b] border border-[#2b3b52] text-slate-200 text-xs font-semibold transition-colors"
+              >
+                Return to Edit
+              </button>
+              <button
+                onClick={() => void confirmUnmodifiedAcquire()}
+                className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition-colors"
+              >
+                Go Ahead with Sequence
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

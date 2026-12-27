@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SequenceParams, TissueModel, VolumeData } from '../../types/mri';
-import { synthesizeVolumeForParams } from '../contrastModel';
+import { buildTissueModelFromVolumes, synthesizeVolumeForParams } from '../contrastModel';
 import {
   createStandardGeometry,
   directionToAnatomicalLabel,
   getEncodingAxes,
+  getPhaseEncodingDropdownState,
   getPlaneEdgeLabels,
   getSlicePlane,
   intersectBoundedRectWithPlane,
@@ -12,7 +13,8 @@ import {
   projectSequenceOntoViewport,
   rotateGeometryAroundAxis,
 } from '../geometry';
-import { computeSequenceKPIs } from '../kpis';
+import { computeSequenceKPIs, NEX_DIMINISHING_RETURNS } from '../kpis';
+import { areSequenceParamsUnchanged } from '../../store/useExamStore';
 import { resliceStack } from '../reslicer';
 import { cross, dot, length, normalize } from '../vec3';
 
@@ -229,5 +231,76 @@ describe('Reslicer, NEX, ETL & Concat', () => {
       { disableNoise: true }
     );
     expect(swapped.slices[0].data[topMid]).toBeLessThan(100);
+  });
+
+  it('scales Scan Time linearly with NEX, SNR with sqrt(NEX), and flags diminishing returns at NEX>=4', () => {
+    const k1 = computeSequenceKPIs(baseParams({ etl: 8, concatenations: 1, nex: 1 }));
+    const k2 = computeSequenceKPIs(baseParams({ etl: 8, concatenations: 1, nex: 2 }));
+    const k3 = computeSequenceKPIs(baseParams({ etl: 8, concatenations: 1, nex: 3 }));
+    const k4 = computeSequenceKPIs(baseParams({ etl: 8, concatenations: 1, nex: 4 }));
+
+    expect(k2.scanTimeSeconds).toBeCloseTo(k1.scanTimeSeconds * 2, 6);
+    expect(k4.scanTimeSeconds).toBeCloseTo(k1.scanTimeSeconds * 4, 6);
+    expect(k4.snrRel / k1.snrRel).toBeCloseTo(2, 6);
+    expect(k3.isNexDiminishingReturns).toBe(false);
+    expect(k4.isNexDiminishingReturns).toBe(NEX_DIMINISHING_RETURNS <= 4);
+  });
+
+  it('disables the slice-normal axis in Phase Encoding Direction dropdown for Ax/Sag/Cor', () => {
+    const ax = getPhaseEncodingDropdownState(createStandardGeometry('axial', 220, 220));
+    expect(ax.options.find((o) => o.label === 'S - I')?.disabled).toBe(true);
+    expect(ax.options.find((o) => o.label === 'A - P')?.disabled).toBe(false);
+    expect(ax.options.find((o) => o.label === 'R - L')?.disabled).toBe(false);
+    expect(ax.current).toBe('A - P');
+
+    const sag = getPhaseEncodingDropdownState(createStandardGeometry('sagittal', 220, 220));
+    expect(sag.options.find((o) => o.label === 'R - L')?.disabled).toBe(true);
+    expect(sag.options.find((o) => o.label === 'S - I')?.disabled).toBe(false);
+    expect(sag.options.find((o) => o.label === 'A - P')?.disabled).toBe(false);
+
+    const cor = getPhaseEncodingDropdownState(createStandardGeometry('coronal', 220, 220));
+    expect(cor.options.find((o) => o.label === 'A - P')?.disabled).toBe(true);
+    expect(cor.options.find((o) => o.label === 'S - I')?.disabled).toBe(false);
+    expect(cor.options.find((o) => o.label === 'R - L')?.disabled).toBe(false);
+  });
+
+  it('detects unmodified vs modified sequence parameters accurately', () => {
+    const init = baseParams();
+    const copy = {
+      ...init,
+      geometry: {
+        ...init.geometry,
+        center: [...init.geometry.center] as [number, number, number],
+        e1: [...init.geometry.e1] as [number, number, number],
+        e2: [...init.geometry.e2] as [number, number, number],
+        normal: [...init.geometry.normal] as [number, number, number],
+      },
+    };
+    expect(areSequenceParamsUnchanged(copy, init)).toBe(true);
+    expect(areSequenceParamsUnchanged({ ...copy, trMs: copy.trMs + 50 }, init)).toBe(false);
+    expect(areSequenceParamsUnchanged({ ...copy, geometry: { ...copy.geometry, fovRead: 260 } }, init)).toBe(false);
+  });
+
+  it('builds opposing T1 vs T2 vs STIR contrast from multi-tissue abdomen-like volumes', () => {
+    // v0: liver (T1=0.56, T2=0.28), v1: fluid/bladder (T1=0.15, T2=0.94), v2: fat (T1=0.88, T2=0.58, STIR=0.10)
+    const mk = (vals: number[]): VolumeData => ({
+      ...createTestVolume(3, 1, 1),
+      data: Int16Array.from(vals.map((v) => Math.round(v * 4095))),
+    });
+    const model = buildTissueModelFromVolumes({
+      t1: mk([0.56, 0.15, 0.88]),
+      t2: mk([0.28, 0.94, 0.58]),
+      pd: mk([0.50, 0.71, 0.78]),
+      ir: mk([0.29, 0.95, 0.10]),
+      irKind: 'STIR',
+    });
+    const t1Out = synthesizeVolumeForParams(model, { trMs: 500, teMs: 12, tiMs: 0, etl: 1 });
+    const t2Out = synthesizeVolumeForParams(model, { trMs: 4500, teMs: 100, tiMs: 0, etl: 12 });
+    const stirOut = synthesizeVolumeForParams(model, { trMs: 4500, teMs: 60, tiMs: 160, etl: 12 });
+    // On T1: fat & liver > fluid. On T2: fluid >> liver. On STIR: fluid >> fat.
+    expect(t1Out.data[0]).toBeGreaterThan(t1Out.data[1]);
+    expect(t1Out.data[2]).toBeGreaterThan(t1Out.data[1]);
+    expect(t2Out.data[1]).toBeGreaterThan(t2Out.data[0] * 2);
+    expect(stirOut.data[1]).toBeGreaterThan(stirOut.data[2] * 3);
   });
 });

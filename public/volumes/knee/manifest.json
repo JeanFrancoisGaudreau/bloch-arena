@@ -33,26 +33,26 @@
   },
   "sizesMb": {
     "T1": 4.96,
-    "T2": 5.23,
-    "PD": 5.0,
-    "STIR": 5.18
+    "T2": 4.94,
+    "PD": 4.96,
+    "STIR": 5.07
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 3904,
-      "level": 2046
+      "window": 3992,
+      "level": 2078
     },
     "T2": {
-      "window": 3892,
-      "level": 2038
+      "window": 4020,
+      "level": 2070
     },
     "PD": {
-      "window": 3909,
-      "level": 2047
+      "window": 3981,
+      "level": 2082
     },
     "STIR": {
-      "window": 3886,
-      "level": 2021
+      "window": 4010,
+      "level": 2073
     }
   },
   "sourceAttribution": "micheal22/knee-mri-demo-data (in-vivo clinical knee, fused SAG PD + AX PD FS + COR PD FS + SAG T2 FS, 178mm S-I)"

@@ -23,7 +23,7 @@ function PreviewCard({
   useEffect(() => {
     const c = canvasRef.current;
     if (!c || !midSlice) return;
-    renderSliceToCanvas(c, midSlice, 90, 60, stack.autoWindow, stack.autoLevel, 1, 0, 0);
+    renderSliceToCanvas(c, midSlice, 84, 46, stack.autoWindow, stack.autoLevel, 1, 0, 0);
   }, [midSlice, stack.autoWindow, stack.autoLevel]);
 
   return (
@@ -36,13 +36,13 @@ function PreviewCard({
       }}
       onDoubleClick={onDoubleClick}
       title={`${name} (${stack.slices.length} slices) — drag into any box above or double-click to view`}
-      className="w-[96px] min-w-[96px] h-[82px] shrink-0 bg-[#020408] border border-[#2b394e] hover:border-amber-400/80 rounded-md overflow-hidden flex flex-col cursor-grab active:cursor-grabbing transition-colors"
+      className="w-[88px] min-w-[88px] h-[64px] shrink-0 bg-[#020408] border border-[#2b394e] hover:border-amber-400/80 rounded-md overflow-hidden flex flex-col cursor-grab active:cursor-grabbing transition-colors"
     >
       <div className="flex-1 min-h-0 flex items-center justify-center bg-black overflow-hidden">
-        <canvas ref={canvasRef} className="w-[90px] h-[60px] block" />
+        <canvas ref={canvasRef} className="w-[84px] h-[46px] block" />
       </div>
-      <div className="h-[19px] shrink-0 bg-[#0b1019] border-t border-[#1f2937] px-1.5 flex items-center justify-between gap-1">
-        <span className="text-[9px] font-mono text-slate-200 truncate">{name}</span>
+      <div className="h-[16px] shrink-0 bg-[#0b1019] border-t border-[#1f2937] px-1.5 flex items-center justify-between gap-1">
+        <span className="text-[8.5px] font-mono text-slate-200 truncate">{name}</span>
         <span className="text-[8px] font-mono text-slate-500 shrink-0">{stack.slices.length}</span>
       </div>
     </div>
@@ -69,7 +69,7 @@ export function SequencePreviewStrip() {
   return (
     <div
       data-testid="sequence-preview-strip"
-      className="h-[92px] shrink-0 bg-[#080c14] border border-[#1f2937] rounded-md px-2 py-1 flex items-center gap-1.5 overflow-x-auto"
+      className="h-[74px] shrink-0 bg-[#080c14] border border-[#1f2937] rounded-md px-2 py-1 flex items-center gap-1.5 overflow-x-auto"
     >
       {completedUserSeqs.map((seq) => {
         const stackId = seq.acquiredStackId!;
@@ -88,7 +88,7 @@ export function SequencePreviewStrip() {
       {Array.from({ length: emptySlotCount }).map((_, idx) => (
         <div
           key={`empty-slot-${idx}`}
-          className="w-[96px] min-w-[96px] h-[82px] shrink-0 bg-[#010204] border border-[#141b27] rounded-md"
+          className="w-[88px] min-w-[88px] h-[64px] shrink-0 bg-[#010204] border border-[#141b27] rounded-md"
         />
       ))}
     </div>

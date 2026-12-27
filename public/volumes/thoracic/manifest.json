@@ -2,19 +2,19 @@
   "id": "thoracic",
   "label": "Thoracic Spine",
   "dims": [
-    222,
-    184,
-    220
+    212,
+    178,
+    213
   ],
   "spacingMm": [
-    1.6765,
-    1.6765,
-    1.6765
+    1.7306,
+    1.7306,
+    1.7306
   ],
   "extentMm": [
-    372.18,
-    308.47,
-    368.83
+    366.88,
+    308.04,
+    368.61
   ],
   "defaultFovMm": 290,
   "defaultFovReadMm": 260,
@@ -32,28 +32,28 @@
     "STIR": "/volumes/thoracic/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 6.63,
-    "T2": 5.96,
-    "PD": 6.46,
-    "STIR": 5.81
+    "T1": 5.77,
+    "T2": 5.42,
+    "PD": 5.58,
+    "STIR": 5.06
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 4030,
-      "level": 2067
+      "window": 3438,
+      "level": 1766
     },
     "T2": {
-      "window": 3910,
-      "level": 2103
+      "window": 2548,
+      "level": 1352
     },
     "PD": {
-      "window": 4016,
-      "level": 2071
+      "window": 3010,
+      "level": 1551
     },
     "STIR": {
-      "window": 2000,
-      "level": 1149
+      "window": 2575,
+      "level": 1367
     }
   },
-  "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Z-equalized thoracic spine, lungs, ribs & cord)"
+  "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Z-equalized thoracic spine, lungs, discs, cord & dark flow-void vessels)"
 }

@@ -1,109 +1,99 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeftRight,
+  AlertTriangle,
   ChevronDown,
   ChevronUp,
   Compass,
   Loader2,
   Lock,
   Play,
-  SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
 import type { OversamplingOption, SequenceKPIs } from '../types/mri';
 import { computeSequenceKPIs } from '../engine/kpis';
-import { directionToAnatomicalLabel, getEncodingAxes } from '../engine/geometry';
+import { getPhaseEncodingDropdownState } from '../engine/geometry';
 import { useExamStore } from '../store/useExamStore';
 import { usePlanningStore } from '../store/usePlanningStore';
 
-type ConsoleTab = 'contrast' | 'geometry' | 'resolution';
+type ConsoleTab = 'contrast' | 'geometry';
+type TooltipTarget = 'scanTime' | 'snr' | 'voxelSize' | null;
 
 export function ParameterConsole() {
   const [activeTab, setActiveTab] = useState<ConsoleTab>('contrast');
+  const [peMenuOpen, setPeMenuOpen] = useState(false);
+  const peDropdownRef = useRef<HTMLDivElement>(null);
 
   const sequences = useExamStore((s) => s.sequences);
-  const acquireSequence = useExamStore((s) => s.acquireSequence);
-  const renameSequence = useExamStore((s) => s.renameSequence);
+  const requestAcquireSequence = useExamStore((s) => s.requestAcquireSequence);
 
   const selectedSequenceId = usePlanningStore((s) => s.selectedSequenceId);
   const activeParams = usePlanningStore((s) => s.activeParams);
   const updateParams = usePlanningStore((s) => s.updateParams);
   const updateGeometry = usePlanningStore((s) => s.updateGeometry);
-  const swapPhaseFreq = usePlanningStore((s) => s.swapPhaseFreq);
+
+  useEffect(() => {
+    if (!peMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (peDropdownRef.current && !peDropdownRef.current.contains(e.target as Node)) {
+        setPeMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [peMenuOpen]);
 
   const selectedSeq = sequences.find((s) => s.id === selectedSequenceId) ?? null;
   const isCompletedUserSeq = !!selectedSeq && !selectedSeq.isScout && selectedSeq.status === 'completed';
   const isEditable = !!selectedSeq && !selectedSeq.isScout && selectedSeq.status === 'planned';
+  const hasActiveSequence = !!selectedSeq && !selectedSeq.isScout;
   const isAcquiring = selectedSeq?.status === 'acquiring';
   const kpis = computeSequenceKPIs(activeParams);
-  const enc = getEncodingAxes(activeParams.geometry);
-  const peLabel = `${directionToAnatomicalLabel(enc.v)} ↔ ${directionToAnatomicalLabel([
-    -enc.v[0],
-    -enc.v[1],
-    -enc.v[2],
-  ])}`;
+  const peState = getPhaseEncodingDropdownState(activeParams.geometry);
 
   return (
-    <footer className="h-[192px] shrink-0 bg-[#111827] border-t border-[#1f2937] px-3 py-2 flex items-stretch gap-3 overflow-hidden">
-      {/* Unified Tabbed Parameter Deck (ALL numeric parameters are NumberBoxes — NO sliders!) */}
-      <div className="flex-1 min-w-0 bg-[#0b1019] border border-[#1f2937] rounded-lg flex flex-col overflow-hidden">
-        <div className="h-9 shrink-0 bg-[#0e1522] border-b border-[#1f2937] px-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
+    <footer className="h-[30vh] min-h-[248px] max-h-[325px] shrink-0 bg-[#111827] border-t border-[#1f2937] px-3.5 py-2.5 flex items-stretch gap-3.5 relative z-20">
+      {/* Unified 2-Tab Parameter Deck — Larger Characters, ~30% Vertical Estate */}
+      <div className="flex-1 min-w-0 bg-[#0b1019] border border-[#1f2937] rounded-xl flex flex-col overflow-visible">
+        <div className="h-11 shrink-0 bg-[#0e1522] border-b border-[#1f2937] px-3 rounded-t-xl flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             <TabButton
               active={activeTab === 'contrast'}
               onClick={() => setActiveTab('contrast')}
-              icon={<Sparkles className="w-3.5 h-3.5" />}
+              icon={<Sparkles className="w-4 h-4" />}
               label="Contrast & Slices"
             />
             <TabButton
               active={activeTab === 'geometry'}
               onClick={() => setActiveTab('geometry')}
-              icon={<Compass className="w-3.5 h-3.5" />}
-              label="Geometry"
-            />
-            <TabButton
-              active={activeTab === 'resolution'}
-              onClick={() => setActiveTab('resolution')}
-              icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
-              label="Resolution & Signal"
+              icon={<Compass className="w-4 h-4" />}
+              label="Geometry & Resolution"
             />
           </div>
 
-          {isEditable && selectedSeq && (
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[9.5px] font-mono uppercase text-slate-500 shrink-0">Name:</span>
-              <input
-                type="text"
-                value={selectedSeq.name}
-                onChange={(e) => renameSequence(selectedSeq.id, e.target.value)}
-                placeholder="Sequence name..."
-                className="w-44 bg-[#090d14] border border-[#263449] focus:border-amber-400 rounded px-2 py-0.5 text-[11px] font-medium text-white outline-none"
-              />
-            </div>
-          )}
           {isCompletedUserSeq && (
-            <span className="flex items-center gap-1 text-[10px] font-mono text-slate-400 px-2 py-0.5 rounded bg-slate-800/70 border border-slate-700">
-              <Lock className="w-3 h-3" />
+            <span className="flex items-center gap-1.5 text-xs font-mono text-slate-300 px-2.5 py-1 rounded-md bg-slate-800/70 border border-slate-700">
+              <Lock className="w-3.5 h-3.5" />
               Completed sequence
             </span>
           )}
         </div>
 
-        <div className="flex-1 px-4 py-2.5 flex items-center overflow-hidden">
+        <div className="flex-1 px-5 py-3 flex items-center overflow-visible">
           {isCompletedUserSeq ? (
-            <div className="w-full text-center text-xs font-mono text-slate-400 flex items-center justify-center gap-2">
+            <div className="w-full text-center text-sm font-mono text-slate-300 flex items-center justify-center gap-2.5">
               <Lock className="w-4 h-4 text-slate-500 shrink-0" />
               <span>
-                Completed sequence — parameters are locked. Drag it into any of the 3 boxes above to view it, or click{' '}
+                Completed sequence — parameters are locked. Double-click it on the left to show its{' '}
+                <span className="text-red-400 font-semibold">red planning box</span>, or click{' '}
                 <span className="text-amber-300 font-semibold">+ Add Sequence</span>.
               </span>
             </div>
           ) : !isEditable ? (
-            <div className="w-full text-center text-xs font-mono text-slate-500">
+            <div className="w-full text-center text-sm font-mono text-slate-400">
               Click <span className="text-amber-300 font-semibold">+ Add Sequence</span> in the left panel to plan and acquire a sequence.
             </div>
           ) : activeTab === 'contrast' ? (
-            <div className="w-full grid grid-cols-3 gap-x-5 gap-y-2.5 items-end">
+            <div className="w-full grid grid-cols-4 gap-x-5 gap-y-3.5 items-end">
               <NumberBox
                 label="TR"
                 unit="ms"
@@ -133,14 +123,6 @@ export function ParameterConsole() {
                 onChange={(v) => updateParams({ tiMs: v })}
               />
               <NumberBox
-                label="Slices"
-                min={1}
-                max={80}
-                step={1}
-                value={activeParams.geometry.numSlices}
-                onChange={(v) => updateGeometry({ numSlices: v })}
-              />
-              <NumberBox
                 label="ETL"
                 hint="Echo train"
                 min={1}
@@ -150,54 +132,13 @@ export function ParameterConsole() {
                 onChange={(v) => updateParams({ etl: v })}
               />
               <NumberBox
-                label="Concat"
-                hint={
-                  kpis.effectiveConcat > kpis.concatenations
-                    ? `Min ${kpis.minRequiredConcat}`
-                    : undefined
-                }
+                label="Slices"
                 min={1}
-                max={8}
+                max={80}
                 step={1}
-                value={activeParams.concatenations}
-                onChange={(v) => updateParams({ concatenations: v })}
+                value={activeParams.geometry.numSlices}
+                onChange={(v) => updateGeometry({ numSlices: v })}
               />
-            </div>
-          ) : activeTab === 'geometry' ? (
-            <div className="w-full grid grid-cols-3 gap-x-5 gap-y-2.5 items-end">
-              <NumberBox
-                label="FOV Read"
-                unit="mm"
-                min={60}
-                max={500}
-                step={5}
-                value={activeParams.geometry.fovRead}
-                onChange={(v) => updateGeometry({ fovRead: v })}
-              />
-              <NumberBox
-                label="FOV Phase"
-                unit="mm"
-                min={60}
-                max={500}
-                step={5}
-                value={activeParams.geometry.fovPhase}
-                onChange={(v) => updateGeometry({ fovPhase: v })}
-              />
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-[10px]">
-                  <span className="text-slate-400 font-medium">Phase Encoding</span>
-                  <span className="font-mono text-amber-300/90">
-                    Span {kpis.totalCoverageMm.toFixed(0)} mm
-                  </span>
-                </div>
-                <button
-                  onClick={swapPhaseFreq}
-                  className="h-9 w-full px-2.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-[10.5px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <ArrowLeftRight className="w-3.5 h-3.5" />
-                  Swap 90° ({peLabel})
-                </button>
-              </div>
               <NumberBox
                 label="Thickness"
                 unit="mm"
@@ -218,10 +159,90 @@ export function ParameterConsole() {
                 value={activeParams.geometry.sliceGap}
                 onChange={(v) => updateGeometry({ sliceGap: v })}
               />
-              <div />
+              <NumberBox
+                label="Concat"
+                hint={
+                  kpis.effectiveConcat > kpis.concatenations
+                    ? `Min ${kpis.minRequiredConcat}`
+                    : undefined
+                }
+                min={1}
+                max={8}
+                step={1}
+                value={activeParams.concatenations}
+                onChange={(v) => updateParams({ concatenations: v })}
+              />
             </div>
           ) : (
-            <div className="w-full grid grid-cols-3 gap-x-5 gap-y-2.5 items-center">
+            <div className="w-full grid grid-cols-3 gap-x-6 gap-y-3.5 items-end">
+              <NumberBox
+                label="FOV Read"
+                unit="mm"
+                min={60}
+                max={500}
+                step={5}
+                value={activeParams.geometry.fovRead}
+                onChange={(v) => updateGeometry({ fovRead: v })}
+              />
+              <NumberBox
+                label="FOV Phase"
+                unit="mm"
+                min={60}
+                max={500}
+                step={5}
+                value={activeParams.geometry.fovPhase}
+                onChange={(v) => updateGeometry({ fovPhase: v })}
+              />
+
+              {/* Phase Encoding Direction Dropdown (impossible axis greyed out) */}
+              <div className="flex flex-col gap-1.5 relative" ref={peDropdownRef}>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-300 font-semibold">Phase Encoding Direction</span>
+                  <span className="font-mono text-[11px] text-amber-300/90">
+                    Span {kpis.totalCoverageMm.toFixed(0)} mm
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPeMenuOpen((v) => !v)}
+                  className="h-10 w-full px-3 rounded-lg bg-[#111827] hover:bg-[#1a2538] border border-[#263449] hover:border-sky-400/70 text-sky-200 text-sm font-mono font-bold flex items-center justify-between transition-colors"
+                >
+                  <span>{peState.current}</span>
+                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                </button>
+                {peMenuOpen && (
+                  <div className="absolute left-0 right-0 bottom-full mb-1.5 bg-[#0e1524] border border-[#2c3c55] rounded-lg shadow-2xl overflow-hidden z-50">
+                    {peState.options.map((opt) => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        disabled={opt.disabled}
+                        onClick={() => {
+                          if (!opt.disabled) {
+                            updateGeometry({ phaseAxis: opt.targetPhaseAxis });
+                            setPeMenuOpen(false);
+                          }
+                        }}
+                        className={`w-full px-3.5 py-2.5 text-left text-sm font-mono font-bold flex items-center justify-between transition-colors ${
+                          opt.disabled
+                            ? 'bg-[#090d14] text-slate-600 cursor-not-allowed opacity-55'
+                            : opt.label === peState.current
+                            ? 'bg-sky-500/20 text-sky-300'
+                            : 'text-slate-200 hover:bg-[#1a2538]'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {opt.disabled && (
+                          <span className="text-[10px] font-sans font-normal text-slate-500">
+                            Slice axis
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <NumberBox
                 label="Base Matrix"
                 hint={`${kpis.matrixRead} × ${kpis.matrixPhase}`}
@@ -238,6 +259,11 @@ export function ParameterConsole() {
                 step={1}
                 value={activeParams.nex}
                 onChange={(v) => updateParams({ nex: v })}
+                warningTooltip={
+                  kpis.isNexDiminishingReturns
+                    ? `Diminishing returns (NEX ${activeParams.nex}): SNR scales as √NEX while scan time grows linearly. Going from NEX 1 → 4 quadruples scan time for only 2× SNR.`
+                    : undefined
+                }
               />
               <NumberBox
                 label="Phase Oversampling"
@@ -251,31 +277,28 @@ export function ParameterConsole() {
                   updateParams({ phaseOversampling: snapped });
                 }}
               />
-              <div className="col-span-3 text-[9.5px] font-mono text-slate-500">
-                Type a value or hover any box and scroll mouse wheel (hold Shift for 5× step). Base Matrix sets both Read and Phase identically.
-              </div>
             </div>
           )}
         </div>
       </div>
 
-      {/* Compact Trade-Off Triangle + BIGGER Scan time / Rel. SNR / Voxel size readouts */}
-      <div className="w-[388px] shrink-0 bg-[#0b1019] border border-[#1f2937] rounded-lg p-2 flex items-stretch gap-2">
-        <TradeoffTriangleCard kpis={kpis} />
+      {/* Larger Trade-Off Triangle + Acquire Sequence Button */}
+      <div className="w-[432px] shrink-0 bg-[#0b1019] border border-[#1f2937] rounded-xl p-2.5 flex items-stretch gap-2.5 overflow-visible">
+        <TradeoffTriangleCard kpis={kpis} hasActiveSequence={hasActiveSequence} />
 
         <button
           disabled={!isEditable || isAcquiring}
-          onClick={() => isEditable && selectedSequenceId && void acquireSequence(selectedSequenceId)}
-          className="w-[82px] shrink-0 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-bold text-[10.5px] uppercase tracking-wider flex flex-col items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all px-1 text-center leading-tight"
+          onClick={() => isEditable && selectedSequenceId && requestAcquireSequence(selectedSequenceId)}
+          className="w-[96px] shrink-0 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-bold text-xs uppercase tracking-wider flex flex-col items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all px-1.5 text-center leading-tight"
         >
           {isAcquiring ? (
             <>
-              <Loader2 className="w-5 h-5 animate-spin" />
+              <Loader2 className="w-6 h-6 animate-spin" />
               <span>Run...</span>
             </>
           ) : (
             <>
-              <Play className="w-5 h-5 fill-current" />
+              <Play className="w-6 h-6 fill-current" />
               <span>Acquire Sequence</span>
             </>
           )}
@@ -285,35 +308,91 @@ export function ParameterConsole() {
   );
 }
 
-function TradeoffTriangleCard({ kpis }: { kpis: SequenceKPIs }) {
-  const snrColor =
-    kpis.snrPercent >= 90 ? '#34d399' : kpis.snrPercent >= 50 ? '#fbbf24' : '#fb7185';
-  const voxelStr = `${kpis.pixelReadMm.toFixed(2)}×${kpis.pixelPhaseMm.toFixed(2)}×${kpis.sliceThicknessMm.toFixed(1)}`;
+function TradeoffTriangleCard({
+  kpis,
+  hasActiveSequence,
+}: {
+  kpis: SequenceKPIs;
+  hasActiveSequence: boolean;
+}) {
+  const [visibleTip, setVisibleTip] = useState<TooltipTarget>(null);
+  const hoverTimerRef = useRef<number | null>(null);
+
+  const startHover = (target: Exclude<TooltipTarget, null>) => {
+    if (hoverTimerRef.current !== null) window.clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = window.setTimeout(() => {
+      setVisibleTip(target);
+    }, 5000);
+  };
+
+  const endHover = () => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    setVisibleTip(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current !== null) window.clearTimeout(hoverTimerRef.current);
+    };
+  }, []);
+
+  const snrColor = !hasActiveSequence
+    ? '#64748b'
+    : kpis.snrPercent >= 90
+    ? '#34d399'
+    : kpis.snrPercent >= 50
+    ? '#fbbf24'
+    : '#fb7185';
+  const voxelStr = hasActiveSequence
+    ? `${kpis.pixelReadMm.toFixed(2)}×${kpis.pixelPhaseMm.toFixed(2)}×${kpis.sliceThicknessMm.toFixed(1)}`
+    : '--×--×--';
 
   return (
-    <div className="flex-1 min-w-0 bg-[#080d16] border border-[#1f2937] rounded-md px-3 py-2 flex flex-col justify-between">
-      {/* Top Apex: BIG Scan Time */}
-      <div className="text-center">
-        <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+    <div className="flex-1 min-w-0 bg-[#080d16] border border-[#1f2937] rounded-lg px-3.5 py-2.5 flex flex-col justify-between relative overflow-visible">
+      {/* Top Apex: Scan Time (5s hover tooltip) */}
+      <div
+        className="text-center relative cursor-help"
+        onMouseEnter={() => startHover('scanTime')}
+        onMouseLeave={endHover}
+      >
+        <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
           Scan time
         </div>
-        <div className="text-[22px] font-mono font-extrabold text-cyan-100 leading-none mt-0.5">
-          {kpis.scanTimeFormatted}
+        <div
+          className={`text-[26px] font-mono font-extrabold leading-none mt-1 ${
+            hasActiveSequence ? 'text-cyan-100' : 'text-slate-500'
+          }`}
+        >
+          {hasActiveSequence ? kpis.scanTimeFormatted : '--:--'}
         </div>
+
+        {visibleTip === 'scanTime' && (
+          <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 w-64 bg-[#0e1524] border border-cyan-400/55 rounded-lg p-3 shadow-2xl text-left z-50">
+            <div className="text-[11px] font-mono font-bold uppercase text-cyan-300 mb-1">
+              Increases Scan Time
+            </div>
+            <p className="text-xs text-slate-200 leading-relaxed">
+              ↑ TR, ↑ NEX, ↑ Base Matrix, ↑ Phase Oversampling, ↑ Slices / Concat, or ↓ ETL.
+            </p>
+          </div>
+        )}
       </div>
 
-      {/* Compact Centered SVG Triangle */}
-      <div className="flex items-center justify-center my-0.5">
-        <svg viewBox="0 0 64 50" className="w-[62px] h-[48px] select-none overflow-visible">
+      {/* Centered Stylized Triangle */}
+      <div className="flex items-center justify-center my-1">
+        <svg viewBox="0 0 64 50" className="w-[72px] h-[54px] select-none overflow-visible">
           <defs>
             <linearGradient id="triFillSm" x1="50%" y1="0%" x2="50%" y2="100%">
-              <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.08" />
+              <stop offset="0%" stopColor="#22d3ee" stopOpacity={hasActiveSequence ? '0.24' : '0.07'} />
+              <stop offset="100%" stopColor="#f59e0b" stopOpacity={hasActiveSequence ? '0.10' : '0.03'} />
             </linearGradient>
             <linearGradient id="triStrokeSm" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#fbbf24" />
-              <stop offset="50%" stopColor="#22d3ee" />
-              <stop offset="100%" stopColor="#34d399" />
+              <stop offset="0%" stopColor={hasActiveSequence ? '#fbbf24' : '#475569'} />
+              <stop offset="50%" stopColor={hasActiveSequence ? '#22d3ee' : '#475569'} />
+              <stop offset="100%" stopColor={hasActiveSequence ? '#34d399' : '#475569'} />
             </linearGradient>
             <filter id="nodeGlowSm" x="-60%" y="-60%" width="220%" height="220%">
               <feGaussianBlur stdDeviation="2" result="blur" />
@@ -327,35 +406,70 @@ function TradeoffTriangleCard({ kpis }: { kpis: SequenceKPIs }) {
             points="32,5 6,45 58,45"
             fill="url(#triFillSm)"
             stroke="url(#triStrokeSm)"
-            strokeWidth="2.4"
+            strokeWidth="2.5"
             strokeLinejoin="round"
           />
-          <circle cx="32" cy="5" r="3.5" fill="#22d3ee" filter="url(#nodeGlowSm)" />
-          <circle cx="6" cy="45" r="3.5" fill={snrColor} filter="url(#nodeGlowSm)" />
-          <circle cx="58" cy="45" r="3.5" fill="#34d399" filter="url(#nodeGlowSm)" />
+          <circle cx="32" cy="5" r="3.6" fill={hasActiveSequence ? '#22d3ee' : '#64748b'} filter={hasActiveSequence ? 'url(#nodeGlowSm)' : undefined} />
+          <circle cx="6" cy="45" r="3.6" fill={snrColor} filter={hasActiveSequence ? 'url(#nodeGlowSm)' : undefined} />
+          <circle cx="58" cy="45" r="3.6" fill={hasActiveSequence ? '#34d399' : '#64748b'} filter={hasActiveSequence ? 'url(#nodeGlowSm)' : undefined} />
         </svg>
       </div>
 
-      {/* Bottom Corners: BIG Rel. SNR & Voxel Size */}
+      {/* Bottom Corners: Rel. SNR & Voxel Size (each with 5s hover tooltip) */}
       <div className="flex items-end justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+        <div
+          className="min-w-0 relative cursor-help"
+          onMouseEnter={() => startHover('snr')}
+          onMouseLeave={endHover}
+        >
+          <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
             Rel. SNR
           </div>
           <div
-            className="text-[21px] font-mono font-extrabold leading-none mt-0.5"
+            className="text-[24px] font-mono font-extrabold leading-none mt-1"
             style={{ color: snrColor }}
           >
-            {kpis.snrPercent}%
+            {hasActiveSequence ? `${kpis.snrPercent}%` : '--%'}
           </div>
+
+          {visibleTip === 'snr' && (
+            <div className="pointer-events-none absolute left-0 bottom-full mb-2.5 w-64 bg-[#0e1524] border border-amber-400/55 rounded-lg p-3 shadow-2xl text-left z-50">
+              <div className="text-[11px] font-mono font-bold uppercase text-amber-300 mb-1">
+                Increases Rel. SNR
+              </div>
+              <p className="text-xs text-slate-200 leading-relaxed">
+                ↑ FOV Read / FOV Phase, ↑ Thickness, ↓ Base Matrix, ↑ NEX (√NEX), ↑ Phase Oversampling, ↑ TR, or ↓ TE / ETL.
+              </p>
+            </div>
+          )}
         </div>
-        <div className="text-right min-w-0">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+
+        <div
+          className="text-right min-w-0 relative cursor-help"
+          onMouseEnter={() => startHover('voxelSize')}
+          onMouseLeave={endHover}
+        >
+          <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
             Voxel size
           </div>
-          <div className="text-[14.5px] font-mono font-bold text-emerald-200 leading-tight mt-0.5 whitespace-nowrap">
-            {voxelStr} <span className="text-[10px] text-emerald-300/70">mm</span>
+          <div
+            className={`text-[15.5px] font-mono font-bold leading-tight mt-1 whitespace-nowrap ${
+              hasActiveSequence ? 'text-emerald-200' : 'text-slate-500'
+            }`}
+          >
+            {voxelStr} <span className={`text-[11px] ${hasActiveSequence ? 'text-emerald-300/75' : 'text-slate-600'}`}>mm</span>
           </div>
+
+          {visibleTip === 'voxelSize' && (
+            <div className="pointer-events-none absolute right-0 bottom-full mb-2.5 w-64 bg-[#0e1524] border border-emerald-400/55 rounded-lg p-3 shadow-2xl text-left z-50">
+              <div className="text-[11px] font-mono font-bold uppercase text-emerald-300 mb-1">
+                Increases Voxel Size
+              </div>
+              <p className="text-xs text-slate-200 leading-relaxed">
+                ↑ FOV Read, ↑ FOV Phase, ↑ Slice Thickness, or ↓ Base Matrix.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -376,7 +490,7 @@ function TabButton({
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-1.5 px-3 py-1 rounded text-[11px] font-semibold transition-colors ${
+      className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-semibold transition-colors ${
         active
           ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50'
           : 'text-slate-400 hover:text-slate-200 hover:bg-[#162032] border border-transparent'
@@ -392,6 +506,7 @@ function NumberBox({
   label,
   unit,
   hint,
+  warningTooltip,
   min,
   max,
   step,
@@ -402,6 +517,7 @@ function NumberBox({
   label: string;
   unit?: string;
   hint?: string;
+  warningTooltip?: string;
   min: number;
   max: number;
   step: number;
@@ -450,22 +566,33 @@ function NumberBox({
   }, [min, max, step, decimals]);
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-1 text-[10px]">
-        <span className="text-slate-400 font-medium truncate">
-          {label}
-          {unit ? <span className="text-slate-500 ml-1">({unit})</span> : null}
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-1.5 text-xs">
+        <span className="text-slate-300 font-semibold truncate flex items-center gap-1.5">
+          <span>
+            {label}
+            {unit ? <span className="text-slate-400 font-normal ml-1">({unit})</span> : null}
+          </span>
+          {warningTooltip && (
+            <span title={warningTooltip} className="inline-flex items-center cursor-help">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            </span>
+          )}
         </span>
         {hint && (
-          <span className="text-[9.5px] font-mono text-amber-300/90 shrink-0">{hint}</span>
+          <span className="text-[11px] font-mono text-amber-300/90 shrink-0">{hint}</span>
         )}
       </div>
 
       <div
         ref={boxRef}
         title="Type a number or scroll mouse wheel (Shift for 5× step)"
-        className={`h-9 flex items-stretch rounded-md bg-[#111827] border transition-colors overflow-hidden ${
-          focused ? 'border-amber-400 ring-1 ring-amber-400/30' : 'border-[#263449] hover:border-[#3b4f6e]'
+        className={`h-10 flex items-stretch rounded-lg bg-[#111827] border transition-colors overflow-hidden ${
+          warningTooltip
+            ? 'border-amber-500/65 hover:border-amber-400'
+            : focused
+            ? 'border-amber-400 ring-1 ring-amber-400/30'
+            : 'border-[#263449] hover:border-[#3b4f6e]'
         }`}
       >
         <input
@@ -507,10 +634,10 @@ function NumberBox({
               (e.target as HTMLInputElement).blur();
             }
           }}
-          className="flex-1 min-w-0 bg-transparent px-2.5 font-mono text-[13px] font-semibold text-slate-100 outline-none"
+          className="flex-1 min-w-0 bg-transparent px-3 font-mono text-[15px] font-bold text-white outline-none"
         />
 
-        <div className="w-6 shrink-0 flex flex-col border-l border-[#1f2937]">
+        <div className="w-7 shrink-0 flex flex-col border-l border-[#1f2937]">
           <button
             type="button"
             tabIndex={-1}
@@ -518,7 +645,7 @@ function NumberBox({
             className="flex-1 flex items-center justify-center text-slate-400 hover:text-amber-300 hover:bg-[#1a2436] transition-colors"
             aria-label={`Increase ${label}`}
           >
-            <ChevronUp className="w-3 h-3" />
+            <ChevronUp className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
@@ -527,7 +654,7 @@ function NumberBox({
             className="flex-1 flex items-center justify-center text-slate-400 hover:text-amber-300 hover:bg-[#1a2436] border-t border-[#1f2937] transition-colors"
             aria-label={`Decrease ${label}`}
           >
-            <ChevronDown className="w-3 h-3" />
+            <ChevronDown className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

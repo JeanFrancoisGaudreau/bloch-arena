@@ -214,6 +214,74 @@ export const directionToAnatomicalLabel = (dir: Vec3, threshold = 0.25): string 
   return kept.length > 0 ? kept.join('') : axes[0].letter;
 };
 
+export type AnatomicalAxisPair = 'A - P' | 'R - L' | 'S - I';
+
+const AXIS_PAIRS: Array<{ label: AnatomicalAxisPair; vec: Vec3 }> = [
+  { label: 'A - P', vec: [0, 1, 0] },
+  { label: 'R - L', vec: [1, 0, 0] },
+  { label: 'S - I', vec: [0, 0, 1] },
+];
+
+export interface PhaseEncodingDropdownState {
+  current: AnatomicalAxisPair;
+  options: Array<{
+    label: AnatomicalAxisPair;
+    disabled: boolean;
+    targetPhaseAxis: 'col' | 'row';
+  }>;
+}
+
+/**
+ * Determine which anatomical phase-encoding directions (A-P, R-L, S-I) are valid
+ * vs impossible (parallel to slice-select normal) for the current slice stack geometry.
+ */
+export const getPhaseEncodingDropdownState = (
+  geom: SliceGeometry
+): PhaseEncodingDropdownState => {
+  const absNx = Math.abs(geom.normal[0]);
+  const absNy = Math.abs(geom.normal[1]);
+  const absNz = Math.abs(geom.normal[2]);
+
+  let impossibleLabel: AnatomicalAxisPair = 'S - I';
+  if (absNx >= absNy && absNx >= absNz) impossibleLabel = 'R - L';
+  else if (absNy >= absNx && absNy >= absNz) impossibleLabel = 'A - P';
+  else impossibleLabel = 'S - I';
+
+  const validAxes = AXIS_PAIRS.filter((a) => a.label !== impossibleLabel);
+  const enc = getEncodingAxes(geom);
+
+  // Assign each valid axis to whichever of col (e2) or row (-e1) aligns most closely with it
+  const a0Col = Math.abs(dot(geom.e2, validAxes[0].vec));
+  const a0Row = Math.abs(dot(geom.e1, validAxes[0].vec));
+  const a1Col = Math.abs(dot(geom.e2, validAxes[1].vec));
+  const a1Row = Math.abs(dot(geom.e1, validAxes[1].vec));
+
+  const a0IsCol = a0Col - a0Row >= a1Col - a1Row;
+  const targetMap = new Map<AnatomicalAxisPair, 'col' | 'row'>([
+    [validAxes[0].label, a0IsCol ? 'col' : 'row'],
+    [validAxes[1].label, a0IsCol ? 'row' : 'col'],
+  ]);
+
+  let bestLabel: AnatomicalAxisPair = validAxes[0].label;
+  let bestAlign = -1;
+  for (const ax of validAxes) {
+    const al = Math.abs(dot(enc.v, ax.vec));
+    if (al > bestAlign) {
+      bestAlign = al;
+      bestLabel = ax.label;
+    }
+  }
+
+  return {
+    current: bestLabel,
+    options: AXIS_PAIRS.map((ax) => ({
+      label: ax.label,
+      disabled: ax.label === impossibleLabel,
+      targetPhaseAxis: targetMap.get(ax.label) ?? 'col',
+    })),
+  };
+};
+
 export interface EdgeLabels {
   left: string;
   right: string;

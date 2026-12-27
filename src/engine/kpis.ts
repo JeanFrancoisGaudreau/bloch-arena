@@ -4,6 +4,9 @@ import { getTotalSlabThicknessMm } from './geometry';
 /** Reference voxel volume (mm^3) yielding 100% baseline relative geometric SNR. */
 export const REF_VOXEL_VOLUME_MM3 = 3.0;
 
+/** NEX threshold where √NEX SNR gains yield diminishing returns relative to linear scan time cost. */
+export const NEX_DIMINISHING_RETURNS = 4;
+
 export const formatScanTime = (seconds: number): string => {
   const s = Math.max(1, Math.round(seconds));
   const mins = Math.floor(s / 60);
@@ -76,7 +79,8 @@ export const computeSequenceKPIs = (params: SequenceParams): SequenceKPIs => {
 
   const peSteps = matrixPhase * (1 + phaseOversampling);
   const shots = Math.ceil(peSteps / effectiveEtl);
-  const scanTimeSeconds = shots * nex * effectiveConcat * (trMs / 1000) + 2;
+  // Strictly linear NEX scaling: doubling NEX exactly doubles Scan Time while SNR scales as sqrt(NEX)
+  const scanTimeSeconds = shots * nex * effectiveConcat * (trMs / 1000);
 
   return {
     matrixRead,
@@ -92,6 +96,7 @@ export const computeSequenceKPIs = (params: SequenceParams): SequenceKPIs => {
     geomSnr,
     snrRel,
     snrPercent: Math.round(snrRel * 100),
+    isNexDiminishingReturns: nex >= NEX_DIMINISHING_RETURNS,
     scanTimeSeconds,
     scanTimeFormatted: formatScanTime(scanTimeSeconds),
     trMs,

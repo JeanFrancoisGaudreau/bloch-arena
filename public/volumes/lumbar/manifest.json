@@ -2,19 +2,19 @@
   "id": "lumbar",
   "label": "Lumbar Spine",
   "dims": [
-    222,
-    184,
-    210
+    259,
+    147,
+    298
   ],
   "spacingMm": [
-    1.6765,
-    1.6765,
-    1.6765
+    1.4768,
+    1.4768,
+    1.4768
   ],
   "extentMm": [
-    372.18,
-    308.47,
-    352.06
+    382.49,
+    217.09,
+    440.09
   ],
   "defaultFovMm": 280,
   "defaultFovReadMm": 260,
@@ -32,28 +32,28 @@
     "STIR": "/volumes/lumbar/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 6.67,
-    "T2": 6.48,
-    "PD": 6.56,
-    "STIR": 6.3
+    "T1": 14.25,
+    "T2": 13.71,
+    "PD": 13.96,
+    "STIR": 13.11
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 3850,
-      "level": 2098
+      "window": 3684,
+      "level": 1908
     },
     "T2": {
-      "window": 3872,
-      "level": 2104
+      "window": 2584,
+      "level": 1342
     },
     "PD": {
-      "window": 3846,
-      "level": 2105
+      "window": 3203,
+      "level": 1660
     },
     "STIR": {
-      "window": 1974,
-      "level": 1162
+      "window": 2426,
+      "level": 1263
     }
   },
-  "sourceAttribution": "TotalSegmentator MRI v200 (s0175, Zenodo 14710732, Z-equalized lumbar spine, kidneys, liver, psoas & sacrum)"
+  "sourceAttribution": "TotalSegmentator MRI v200 (s0237, 3.0T MAGNETOM Vida, 1.5mm abdomen-pelvis with razor-sharp T12-L5-S1, discs, cord & sacrum)"
 }

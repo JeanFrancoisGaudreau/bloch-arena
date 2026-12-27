@@ -75,6 +75,7 @@ const cloneParams = (p: SequenceParams): SequenceParams => ({
 
 interface PlanningState {
   selectedSequenceId: string | null;
+  redOverlaySequenceId: string | null;
   activeParams: SequenceParams;
   viewports: [ViewportState, ViewportState, ViewportState];
   activeViewportIndex: 0 | 1 | 2;
@@ -96,6 +97,7 @@ interface PlanningState {
     firstSeq: ProtocolSequence | null
   ) => void;
   selectSequence: (id: string, params: SequenceParams) => void;
+  toggleRedOverlaySequence: (id: string | null) => void;
   clearSelection: () => void;
   updateParams: (patch: Partial<SequenceParams>) => void;
   updateGeometry: (patch: Partial<SliceGeometry>) => void;
@@ -123,7 +125,8 @@ const syncToExamStore = (id: string | null, params: SequenceParams) => {
 
 export const usePlanningStore = create<PlanningState>((set, get) => ({
   selectedSequenceId: null,
-  activeParams: defaultParams,
+  redOverlaySequenceId: null,
+  activeParams: cloneParams(defaultParams),
   viewports: makeInitialViewports(),
   activeViewportIndex: 0,
   showCrossRef: true,
@@ -136,7 +139,8 @@ export const usePlanningStore = create<PlanningState>((set, get) => ({
   resetForNewRegion: () => {
     set({
       selectedSequenceId: null,
-      activeParams: defaultParams,
+      redOverlaySequenceId: null,
+      activeParams: cloneParams(defaultParams),
       viewports: makeInitialViewports(),
       maximizeOutput: false,
       activeAngleHint: null,
@@ -168,10 +172,22 @@ export const usePlanningStore = create<PlanningState>((set, get) => ({
   },
 
   selectSequence: (id, params) => {
-    set({ selectedSequenceId: id, activeParams: cloneParams(params) });
+    const seq = useExamStore.getState().sequences.find((s) => s.id === id);
+    set((st) => ({
+      selectedSequenceId: id,
+      activeParams: cloneParams(params),
+      // Clear any red completed-box overlay when the user selects an editable planned sequence
+      redOverlaySequenceId: seq && seq.status === 'planned' ? null : st.redOverlaySequenceId,
+    }));
   },
 
-  clearSelection: () => set({ selectedSequenceId: null }),
+  toggleRedOverlaySequence: (id) => {
+    set((st) => ({
+      redOverlaySequenceId: id && st.redOverlaySequenceId === id ? null : id,
+    }));
+  },
+
+  clearSelection: () => set({ selectedSequenceId: null, redOverlaySequenceId: null }),
 
   updateParams: (patch) => {
     const { selectedSequenceId, activeParams } = get();

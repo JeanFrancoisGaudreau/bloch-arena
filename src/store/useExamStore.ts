@@ -27,6 +27,39 @@ const cloneParams = (p: SequenceParams): SequenceParams => ({
   },
 });
 
+const vecEqual = (a: [number, number, number], b: [number, number, number], eps = 1e-4) =>
+  Math.abs(a[0] - b[0]) <= eps &&
+  Math.abs(a[1] - b[1]) <= eps &&
+  Math.abs(a[2] - b[2]) <= eps;
+
+/** Returns true when no sequence parameter or planning geometry differs from its initial snapshot. */
+export const areSequenceParamsUnchanged = (
+  a: SequenceParams,
+  b?: SequenceParams
+): boolean => {
+  if (!b) return false;
+  return (
+    Math.abs(a.trMs - b.trMs) <= 1e-4 &&
+    Math.abs(a.teMs - b.teMs) <= 1e-4 &&
+    Math.abs(a.tiMs - b.tiMs) <= 1e-4 &&
+    a.etl === b.etl &&
+    a.concatenations === b.concatenations &&
+    a.baseMatrix === b.baseMatrix &&
+    a.nex === b.nex &&
+    Math.abs(a.phaseOversampling - b.phaseOversampling) <= 1e-4 &&
+    a.geometry.phaseAxis === b.geometry.phaseAxis &&
+    Math.abs(a.geometry.fovRead - b.geometry.fovRead) <= 1e-4 &&
+    Math.abs(a.geometry.fovPhase - b.geometry.fovPhase) <= 1e-4 &&
+    a.geometry.numSlices === b.geometry.numSlices &&
+    Math.abs(a.geometry.sliceThickness - b.geometry.sliceThickness) <= 1e-4 &&
+    Math.abs(a.geometry.sliceGap - b.geometry.sliceGap) <= 1e-4 &&
+    vecEqual(a.geometry.center, b.geometry.center) &&
+    vecEqual(a.geometry.e1, b.geometry.e1) &&
+    vecEqual(a.geometry.e2, b.geometry.e2) &&
+    vecEqual(a.geometry.normal, b.geometry.normal)
+  );
+};
+
 const defaultSequenceParams = (
   anatomy: AnatomyId,
   manifest: RegionManifest | null
@@ -103,6 +136,7 @@ interface ExamState {
   sequences: ProtocolSequence[];
   acquiredStacks: Record<string, AcquiredStack>;
   inspectedStackId: string | null;
+  pendingUnmodifiedSeqId: string | null;
   lastAcquireMs: number | null;
   statusToast: string | null;
 
@@ -116,6 +150,9 @@ interface ExamState {
   renameSequence: (id: string, name: string) => void;
   updateSequenceParams: (id: string, params: SequenceParams) => void;
   setInspectedStackId: (stackId: string | null) => void;
+  requestAcquireSequence: (id: string) => void;
+  confirmUnmodifiedAcquire: () => Promise<void>;
+  cancelUnmodifiedAcquire: () => void;
   acquireSequence: (id: string) => Promise<void>;
   getStackById: (stackId: string) => AcquiredStack | null;
   saveExamToFile: () => void;
@@ -136,6 +173,7 @@ export const useExamStore = create<ExamState>((set, get) => ({
   sequences: [],
   acquiredStacks: {},
   inspectedStackId: null,
+  pendingUnmodifiedSeqId: null,
   lastAcquireMs: null,
   statusToast: null,
 
@@ -205,6 +243,7 @@ export const useExamStore = create<ExamState>((set, get) => ({
       sequences: [],
       acquiredStacks: {},
       inspectedStackId: null,
+      pendingUnmodifiedSeqId: null,
       lastAcquireMs: null,
     });
     usePlanningStore.getState().resetForNewRegion();
@@ -225,6 +264,7 @@ export const useExamStore = create<ExamState>((set, get) => ({
       name: `Sequence ${nonScoutCount + 1}`,
       status: 'planned',
       params: baseParams,
+      initialParams: cloneParams(baseParams),
       progress: 0,
     };
     set({ sequences: [...sequences, newSeq] });
@@ -242,6 +282,7 @@ export const useExamStore = create<ExamState>((set, get) => ({
       name: `${orig.name} (Copy)`,
       status: 'planned',
       params: cloneParams(orig.params),
+      initialParams: cloneParams(orig.params),
       progress: 0,
     };
     const next = [...sequences.slice(0, idx + 1), copy, ...sequences.slice(idx + 1)];
@@ -304,6 +345,26 @@ export const useExamStore = create<ExamState>((set, get) => ({
   },
 
   setInspectedStackId: (stackId) => set({ inspectedStackId: stackId }),
+
+  requestAcquireSequence: (id: string) => {
+    const seq = get().sequences.find((s) => s.id === id);
+    if (!seq || seq.isScout || seq.status !== 'planned') return;
+    const planning = usePlanningStore.getState();
+    const currentParams = planning.selectedSequenceId === id ? planning.activeParams : seq.params;
+    if (seq.initialParams && areSequenceParamsUnchanged(currentParams, seq.initialParams)) {
+      set({ pendingUnmodifiedSeqId: id });
+      return;
+    }
+    void get().acquireSequence(id);
+  },
+
+  confirmUnmodifiedAcquire: async () => {
+    const id = get().pendingUnmodifiedSeqId;
+    set({ pendingUnmodifiedSeqId: null });
+    if (id) await get().acquireSequence(id);
+  },
+
+  cancelUnmodifiedAcquire: () => set({ pendingUnmodifiedSeqId: null }),
 
   acquireSequence: async (id: string) => {
     const { activeAnatomy, activeVolumeId, sequences } = get();
