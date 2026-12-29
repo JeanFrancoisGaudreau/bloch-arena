@@ -54,6 +54,7 @@ export function ParameterConsole() {
   const requestAcquireSequence = useExamStore((s) => s.requestAcquireSequence);
 
   const selectedSequenceId = usePlanningStore((s) => s.selectedSequenceId);
+  const redOverlaySequenceId = usePlanningStore((s) => s.redOverlaySequenceId);
   const activeParams = usePlanningStore((s) => s.activeParams);
   const syncConcatWithTr = usePlanningStore((s) => s.syncConcatWithTr);
   const updateParams = usePlanningStore((s) => s.updateParams);
@@ -85,12 +86,15 @@ export function ParameterConsole() {
   const selectedSeq = sequences.find((s) => s.id === selectedSequenceId) ?? null;
   const isCompletedUserSeq =
     !!selectedSeq && !selectedSeq.isScout && selectedSeq.status === 'completed';
+  // Only show the red read-only parameter tabs when the user explicitly double-clicks a completed sequence
+  const isInspectingCompleted =
+    isCompletedUserSeq && redOverlaySequenceId === selectedSeq?.id;
   const isEditable = !!selectedSeq && !selectedSeq.isScout && selectedSeq.status === 'planned';
-  const showParameters = isEditable || isCompletedUserSeq;
-  const isReadOnly = isCompletedUserSeq;
+  const showParameters = isEditable || isInspectingCompleted;
+  const isReadOnly = isInspectingCompleted;
   const hasActiveSequence = !!selectedSeq && !selectedSeq.isScout;
   const isAcquiring = selectedSeq?.status === 'acquiring';
-  const displayedParams = isCompletedUserSeq && selectedSeq ? selectedSeq.params : activeParams;
+  const displayedParams = isInspectingCompleted && selectedSeq ? selectedSeq.params : activeParams;
   const baselineParams = selectedSeq?.initialParams ?? displayedParams;
   const kpis = computeSequenceKPIs(displayedParams, baselineParams);
   const peState = getPhaseEncodingDropdownState(displayedParams.geometry);
@@ -245,7 +249,7 @@ export function ParameterConsole() {
               </div>
             )}
 
-            {isCompletedUserSeq && (
+            {isInspectingCompleted && (
               <span
                 data-testid="completed-sequence-badge"
                 className="flex items-center gap-1.5 text-xs font-mono font-semibold text-red-400 px-2.5 py-1 rounded-md bg-red-950/35 border border-red-500/45"

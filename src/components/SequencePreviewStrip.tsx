@@ -1,10 +1,25 @@
 import { useEffect, useRef } from 'react';
 import type { AcquiredStack } from '../types/mri';
+import type { AuthUser } from '../services/authService';
+import { useAuthStore } from '../store/useAuthStore';
 import { useExamStore } from '../store/useExamStore';
 import { usePlanningStore } from '../store/usePlanningStore';
 import { renderSliceToCanvas } from '../utils/canvasRender';
 
 const MIN_BLACK_BOX_SLOTS = 10;
+
+const formatUserSignatureName = (user: AuthUser): string => {
+  const first = user.firstName?.trim() ?? '';
+  const last = user.lastName?.trim() ?? '';
+  if (first || last) return `${first} ${last}`.trim();
+  const raw = user.username.trim();
+  if (!raw) return '';
+  return raw
+    .split(/[._\-\s]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+};
 
 function PreviewCard({
   stackId,
@@ -50,6 +65,7 @@ function PreviewCard({
 }
 
 export function SequencePreviewStrip() {
+  const authUser = useAuthStore((s) => s.user);
   const sequences = useExamStore((s) => s.sequences);
   const acquiredStacks = useExamStore((s) => s.acquiredStacks);
   const activeViewportIndex = usePlanningStore((s) => s.activeViewportIndex);
@@ -65,32 +81,47 @@ export function SequencePreviewStrip() {
   );
 
   const emptySlotCount = Math.max(0, MIN_BLACK_BOX_SLOTS - completedUserSeqs.length);
+  const signatureName = authUser ? formatUserSignatureName(authUser) : '';
 
   return (
     <div
       data-testid="sequence-preview-strip"
-      className="h-[74px] shrink-0 bg-[#080c14] border border-[#1f2937] rounded-md px-2 py-1 flex items-center gap-1.5 overflow-x-auto"
+      className="h-[74px] shrink-0 bg-[#080c14] border border-[#1f2937] rounded-md px-2 py-1 flex items-center justify-between gap-3"
     >
-      {completedUserSeqs.map((seq) => {
-        const stackId = seq.acquiredStackId!;
-        const stack = acquiredStacks[stackId];
-        return (
-          <PreviewCard
-            key={stackId}
-            stackId={stackId}
-            stack={stack}
-            name={seq.name}
-            onDoubleClick={() => assignStackToViewport(activeViewportIndex, stackId)}
-          />
-        );
-      })}
+      <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto">
+        {completedUserSeqs.map((seq) => {
+          const stackId = seq.acquiredStackId!;
+          const stack = acquiredStacks[stackId];
+          return (
+            <PreviewCard
+              key={stackId}
+              stackId={stackId}
+              stack={stack}
+              name={seq.name}
+              onDoubleClick={() => assignStackToViewport(activeViewportIndex, stackId)}
+            />
+          );
+        })}
 
-      {Array.from({ length: emptySlotCount }).map((_, idx) => (
-        <div
-          key={`empty-slot-${idx}`}
-          className="w-[88px] min-w-[88px] h-[64px] shrink-0 bg-[#010204] border border-[#141b27] rounded-md"
-        />
-      ))}
+        {Array.from({ length: emptySlotCount }).map((_, idx) => (
+          <div
+            key={`empty-slot-${idx}`}
+            className="w-[88px] min-w-[88px] h-[64px] shrink-0 bg-[#010204] border border-[#141b27] rounded-md"
+          />
+        ))}
+      </div>
+
+      {signatureName && (
+        <div className="shrink-0 pl-3 pr-2 border-l border-[#1f2937] h-full flex items-center justify-end">
+          <span
+            data-testid="user-signature-name"
+            title={`Signed in as ${signatureName}`}
+            className="font-signature text-[28px] leading-none text-cyan-200/95 tracking-wide max-w-[260px] truncate select-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
+          >
+            {signatureName}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

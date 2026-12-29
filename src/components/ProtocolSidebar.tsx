@@ -111,24 +111,12 @@ export function ProtocolSidebar() {
             const isEditing = editingId === seq.id;
 
             if (isScout) {
-              const scoutStyle =
-                seq.id === 'scout-sagittal'
-                  ? {
-                      card: 'bg-[#0a1d2a]/90 border-cyan-500/45 border-l-[3px] border-l-cyan-400 hover:bg-[#0e2636]',
-                      icon: 'text-cyan-300',
-                      badge: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50',
-                    }
-                  : seq.id === 'scout-coronal'
-                  ? {
-                      card: 'bg-[#20160d]/90 border-orange-500/45 border-l-[3px] border-l-orange-400 hover:bg-[#2b1e12]',
-                      icon: 'text-orange-300',
-                      badge: 'bg-orange-500/20 text-orange-200 border-orange-400/50',
-                    }
-                  : {
-                      card: 'bg-[#0c1a2e]/90 border-sky-500/45 border-l-[3px] border-l-sky-400 hover:bg-[#11243d]',
-                      icon: 'text-sky-300',
-                      badge: 'bg-sky-500/20 text-sky-200 border-sky-400/50',
-                    };
+              // All 3 scouts use the exact same distinct cyan style (matching Brain Scout - Sag)
+              const scoutStyle = {
+                card: 'bg-[#0a1d2a]/90 border-cyan-500/45 border-l-[3px] border-l-cyan-400 hover:bg-[#0e2636]',
+                icon: 'text-cyan-300',
+                badge: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50',
+              };
 
               return (
                 <div

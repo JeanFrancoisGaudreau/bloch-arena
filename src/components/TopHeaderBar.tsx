@@ -1,23 +1,9 @@
 import { useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Box, Crosshair, Download, FolderOpen, LogOut, RotateCcw, Save, Users } from 'lucide-react';
-import type { AuthUser } from '../services/authService';
 import { useAuthStore } from '../store/useAuthStore';
 import { useExamStore } from '../store/useExamStore';
 import { usePlanningStore } from '../store/usePlanningStore';
 import { assetUrl } from '../utils/assetUrl';
-
-const formatUserSignatureName = (user: AuthUser): string => {
-  const first = user.firstName?.trim() ?? '';
-  const last = user.lastName?.trim() ?? '';
-  if (first || last) return `${first} ${last}`.trim();
-  const raw = user.username.trim();
-  if (!raw) return '';
-  return raw
-    .split(/[._\-\s]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-};
 
 export function TopHeaderBar() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -176,15 +162,8 @@ export function TopHeaderBar() {
           )}
 
           {authUser && (
-            <div className="flex items-center gap-2 pl-2 border-l border-[#1f2937]">
-              <span
-                data-testid="user-signature-name"
-                title={`Signed in as ${formatUserSignatureName(authUser)}`}
-                className="font-signature hidden md:inline-block text-[22px] leading-none text-cyan-200/95 tracking-wide pr-1 max-w-[190px] truncate select-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
-              >
-                {formatUserSignatureName(authUser)}
-              </span>
-              <span className="hidden lg:inline-block px-2 py-0.5 rounded bg-[#111827] border border-[#243247] text-[10.5px] font-mono text-slate-300 max-w-[110px] truncate">
+            <div className="flex items-center gap-1.5 pl-1 border-l border-[#1f2937]">
+              <span className="hidden md:inline-block px-2 py-0.5 rounded bg-[#111827] border border-[#243247] text-[10.5px] font-mono text-slate-300 max-w-[110px] truncate">
                 {authUser.username}
               </span>
               <button
