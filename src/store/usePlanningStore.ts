@@ -311,10 +311,10 @@ export const usePlanningStore = create<PlanningState>((set, get) => ({
         target = { trMs: 550, teMs: 12, tiMs: 0, etl: 1 };
         break;
       case 'T2':
-        target = { trMs: 4000, teMs: 95, tiMs: 0, etl: 12 };
+        target = { trMs: 2800, teMs: 95, tiMs: 0, etl: 12 };
         break;
       case 'PD':
-        target = { trMs: 2800, teMs: 28, tiMs: 0, etl: 8 };
+        target = { trMs: 2800, teMs: 12, tiMs: 0, etl: 8 };
         break;
       case 'FLAIR':
         target = { trMs: 9000, teMs: 105, tiMs: 2300, etl: 16 };

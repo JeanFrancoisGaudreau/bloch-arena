@@ -5,14 +5,26 @@ import { useExamStore } from '../store/useExamStore';
 import { assetUrl } from '../utils/assetUrl';
 
 function SpineIcon({ className }: { className?: string }) {
+  // Sagittal view of the lumbar spine (anterior on left, posterior spinous processes on right)
   return (
-    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <rect x="18" y="4" width="12" height="5.5" rx="2" />
-      <rect x="17" y="12" width="14" height="5.5" rx="2" />
-      <rect x="16" y="20" width="16" height="6" rx="2" />
-      <rect x="15.5" y="28.5" width="17" height="6.2" rx="2" />
-      <path d="M17 37.5 L31 37.5 L26.5 44 L21.5 44 Z" />
-      <path d="M12 7 L18 7 M30 7 L36 7 M11 15 L17 15 M31 15 L37 15 M10 23 L16 23 M32 23 L38 23 M10 31.5 L15.5 31.5 M32.5 31.5 L38 31.5" opacity="0.65" />
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      {/* L1 vertebral body + spinous process */}
+      <path d="M16 4 L25 4.6 C26.2 4.7 26.8 5.4 26.7 6.5 L26.3 9.2 C26.2 10.1 25.4 10.6 24.4 10.5 L15.6 10 C14.6 9.9 14.1 9.2 14.2 8.2 L14.6 5.4 C14.7 4.5 15.2 4 16 4 Z" />
+      <path d="M26.5 7 L34 8.5 L33.5 10.6 L26.2 9.4" opacity="0.82" />
+      {/* L2 vertebral body + spinous process */}
+      <path d="M14.2 12.2 L23.5 12.6 C24.6 12.7 25.2 13.4 25.1 14.4 L24.8 17.2 C24.7 18.2 24 18.8 22.9 18.7 L13.8 18.3 C12.7 18.2 12.2 17.5 12.3 16.5 L12.7 13.6 C12.8 12.7 13.4 12.2 14.2 12.2 Z" />
+      <path d="M25 15 L32.8 16.2 L32.5 18.4 L24.7 17.3" opacity="0.82" />
+      {/* L3 vertebral body + spinous process */}
+      <path d="M13.3 20.6 L22.8 20.8 C23.9 20.8 24.5 21.5 24.5 22.5 L24.4 25.4 C24.3 26.4 23.6 27 22.6 27 L13.1 26.8 C12.1 26.7 11.5 26 11.6 25 L11.8 22.1 C11.9 21.2 12.4 20.6 13.3 20.6 Z" />
+      <path d="M24.4 23.1 L32.6 24 L32.4 26.2 L24.3 25.5" opacity="0.82" />
+      {/* L4 vertebral body + spinous process */}
+      <path d="M14 29 L23.6 28.6 C24.7 28.6 25.4 29.2 25.5 30.2 L25.8 33.1 C25.9 34.1 25.3 34.8 24.2 34.8 L14.6 35.1 C13.5 35.1 12.9 34.5 12.8 33.5 L12.6 30.6 C12.5 29.6 13.1 29 14 29 Z" />
+      <path d="M25.6 30.9 L33.8 31.3 L33.8 33.4 L25.8 33.3" opacity="0.82" />
+      {/* L5 vertebral body + spinous process */}
+      <path d="M16.2 37.2 L25.8 36.2 C26.9 36.1 27.6 36.6 27.8 37.6 L28.4 40.3 C28.6 41.3 28.1 42 27.1 42.1 L17.6 43.1 C16.6 43.2 15.8 42.7 15.6 41.7 L15 39 C14.8 38 15.3 37.3 16.2 37.2 Z" />
+      <path d="M28 38.4 L35.2 38.4 L35.3 40.2 L28.4 40.6" opacity="0.82" />
+      {/* Curved sacrum base */}
+      <path d="M19.8 44.6 C23.8 44.4 27.8 43.6 30.4 42.8 C31.2 44.2 32.5 45.2 34.2 45.6" opacity="0.72" />
     </svg>
   );
 }
@@ -38,8 +50,6 @@ function KneeIcon({ className }: { className?: string }) {
     <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={className}>
       {/* Femur */}
       <path d="M18 4 V16 C15 17 14 21 17 23 C19.5 24.5 21.5 23 23 22 C24.5 23 26.5 24.5 29 23 C32 21 31 17 28 16 V4" />
-      {/* Patella */}
-      <ellipse cx="35.5" cy="21" rx="3.2" ry="4.6" opacity="0.85" />
       {/* Tibia */}
       <path d="M16 27.5 C19.5 26 26.5 26 30 27.5 L27.5 33 V44 M18.5 44 V33 L16 27.5" />
       {/* Joint space / meniscus line */}

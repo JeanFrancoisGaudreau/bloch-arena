@@ -344,10 +344,15 @@ describe('Reslicer, NEX, ETL & Concat', () => {
 
     // Lowering TR with sync ON bumps Concat automatically
     usePlanningStore.getState().applyContrastPreset('T2');
-    expect(usePlanningStore.getState().activeParams.trMs).toBe(4000);
+    expect(usePlanningStore.getState().activeParams.trMs).toBe(2800);
     usePlanningStore.getState().updateParams({ trMs: 600 });
     expect(usePlanningStore.getState().activeParams.concatenations).toBeGreaterThan(1);
     expect(usePlanningStore.getState().activeParams.trMs).toBe(600);
+
+    // PD quick preset uses TE = 12 ms
+    usePlanningStore.getState().applyContrastPreset('PD');
+    expect(usePlanningStore.getState().activeParams.trMs).toBe(2800);
+    expect(usePlanningStore.getState().activeParams.teMs).toBe(12);
 
     // Quick TI presets (FLAIR, STIR, TI_OFF)
     usePlanningStore.getState().applyContrastPreset('FLAIR');

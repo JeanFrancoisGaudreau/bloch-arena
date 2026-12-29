@@ -83,15 +83,6 @@ export function WelcomeAuthScreen() {
         <div className="w-full bg-[#0e1420]/95 backdrop-blur-md border border-[#243247] rounded-2xl shadow-2xl p-7">
           {!pendingPasswordChange ? (
             <form onSubmit={(e) => void handleLoginSubmit(e)} className="flex flex-col gap-4">
-              <div className="text-center mb-1">
-                <h1 className="text-base font-semibold text-white tracking-wide">
-                  Sign in to the Simulator
-                </h1>
-                <p className="text-[11px] font-mono text-slate-400 mt-1">
-                  Enter your credentials to access K-Space Studio
-                </p>
-              </div>
-
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="login-username"

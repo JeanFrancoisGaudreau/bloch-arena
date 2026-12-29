@@ -27,8 +27,8 @@ const TR_TE_PRESETS: Array<{
   sub: string;
 }> = [
   { id: 'T1', label: 'T1', sub: 'TR 550 · TE 12' },
-  { id: 'T2', label: 'T2', sub: 'TR 4000 · TE 95' },
-  { id: 'PD', label: 'PD', sub: 'TR 2800 · TE 28' },
+  { id: 'T2', label: 'T2', sub: 'TR 2800 · TE 95' },
+  { id: 'PD', label: 'PD', sub: 'TR 2800 · TE 12' },
 ];
 
 const TI_PRESETS: Array<{
@@ -103,10 +103,10 @@ export function ParameterConsole() {
   };
 
   return (
-    <footer className="h-[30vh] min-h-[252px] max-h-[330px] shrink-0 bg-[#111827] border-t border-[#1f2937] px-3.5 py-2.5 flex items-stretch gap-3.5 relative z-20">
+    <footer className="h-[30vh] min-h-[260px] max-h-[340px] shrink-0 bg-[#111827] border-t border-[#1f2937] px-3.5 py-2.5 flex items-stretch gap-3.5 relative z-20">
       {/* Unified 2-Tab Parameter Deck — Full Estate Horizontal Tiles */}
       <div className="flex-1 min-w-0 bg-[#0b1019] border border-[#1f2937] rounded-xl flex flex-col overflow-visible">
-        <div className="h-10 shrink-0 bg-[#0e1522] border-b border-[#1f2937] px-3 rounded-t-xl flex items-center justify-between gap-2">
+        <div className="h-11 shrink-0 bg-[#0e1522] border-b border-[#1f2937] px-3.5 rounded-t-xl flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <TabButton
               active={activeTab === 'contrast'}
@@ -130,7 +130,7 @@ export function ParameterConsole() {
           )}
         </div>
 
-        <div className="flex-1 px-4 py-2.5 flex flex-col justify-between gap-2 overflow-visible min-h-0">
+        <div className="flex-1 px-4 py-3 flex flex-col justify-between gap-2.5 overflow-visible min-h-0">
           {isCompletedUserSeq ? (
             <div className="flex-1 w-full text-center text-sm font-mono text-slate-300 flex items-center justify-center gap-2.5">
               <Lock className="w-4 h-4 text-slate-500 shrink-0" />
@@ -374,14 +374,14 @@ export function ParameterConsole() {
 
               {/* Phase Encoding Direction Dropdown Tile */}
               <div
-                className="bg-[#0f1624] border border-[#1e2b3e] hover:border-[#324663] rounded-lg px-3.5 py-2 flex items-center justify-between gap-2.5 relative transition-colors"
+                className="bg-[#0f1624] border border-[#1e2b3e] hover:border-[#324663] rounded-lg px-4 py-3 flex items-center justify-between gap-3 relative transition-colors"
                 ref={peDropdownRef}
               >
                 <div className="min-w-0 flex flex-col justify-center">
-                  <span className="text-[13.5px] font-bold text-slate-100 leading-tight truncate">
+                  <span className="text-[15px] font-bold text-slate-100 leading-tight truncate">
                     Phase Encoding Direction
                   </span>
-                  <span className="text-[11px] font-mono text-amber-300/90 mt-0.5">
+                  <span className="text-[12.5px] font-mono text-amber-300/90 mt-1">
                     Span {kpis.totalCoverageMm.toFixed(0)} mm
                   </span>
                 </div>
@@ -389,7 +389,7 @@ export function ParameterConsole() {
                 <button
                   type="button"
                   onClick={() => setPeMenuOpen((v) => !v)}
-                  className="h-9 w-[104px] shrink-0 px-2.5 rounded-md bg-[#090e17] hover:bg-[#141f31] border border-[#263449] hover:border-sky-400/70 text-sky-200 text-[14px] font-mono font-bold flex items-center justify-between transition-colors"
+                  className="h-10 w-[112px] shrink-0 px-3 rounded-md bg-[#090e17] hover:bg-[#141f31] border border-[#263449] hover:border-sky-400/70 text-sky-200 text-[15px] font-mono font-bold flex items-center justify-between transition-colors"
                 >
                   <span>{peState.current}</span>
                   <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
@@ -676,7 +676,7 @@ function TabButton({
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-semibold transition-colors ${
+      className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${
         active
           ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50'
           : 'text-slate-400 hover:text-slate-200 hover:bg-[#162032] border border-transparent'
@@ -755,7 +755,7 @@ function NumberBox({
 
   return (
     <div
-      className={`bg-[#0f1624] border rounded-lg px-3.5 py-2 flex items-center justify-between gap-2.5 transition-colors h-full ${
+      className={`bg-[#0f1624] border rounded-lg px-4 py-3 flex items-center justify-between gap-3 transition-colors h-full ${
         warningTooltip
           ? 'border-amber-500/55 hover:border-amber-400/80'
           : focused
@@ -765,16 +765,16 @@ function NumberBox({
     >
       <div className="min-w-0 flex flex-col justify-center">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[13.5px] font-bold text-slate-100 leading-tight">{label}</span>
+          <span className="text-[15.5px] font-bold text-slate-100 leading-tight">{label}</span>
           {warningTooltip && (
             <span title={warningTooltip} className="inline-flex items-center cursor-help">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
             </span>
           )}
           {headerExtra}
         </div>
         {subLabel && (
-          <span className="text-[11px] font-mono text-amber-300/85 mt-0.5 truncate">
+          <span className="text-[12.5px] font-mono text-amber-300/85 mt-1 truncate">
             {subLabel}
           </span>
         )}
@@ -783,7 +783,7 @@ function NumberBox({
       <div
         ref={boxRef}
         title="Type a number or scroll mouse wheel (Shift for 5× step)"
-        className={`w-[94px] h-9 shrink-0 flex items-stretch rounded-md bg-[#090e17] border transition-colors overflow-hidden ${
+        className={`w-[104px] h-10 shrink-0 flex items-stretch rounded-md bg-[#090e17] border transition-colors overflow-hidden ${
           warningTooltip
             ? 'border-amber-500/65 hover:border-amber-400'
             : focused
@@ -831,7 +831,7 @@ function NumberBox({
               (e.target as HTMLInputElement).blur();
             }
           }}
-          className="flex-1 min-w-0 bg-transparent px-2 font-mono text-[15px] font-bold text-white text-right outline-none"
+          className="flex-1 min-w-0 bg-transparent px-2.5 font-mono text-[17px] font-bold text-white text-right outline-none"
         />
 
         <div className="w-6 shrink-0 flex flex-col border-l border-[#1f2937]">
@@ -842,7 +842,7 @@ function NumberBox({
             className="flex-1 flex items-center justify-center text-slate-400 hover:text-amber-300 hover:bg-[#1a2436] transition-colors"
             aria-label={`Increase ${label}`}
           >
-            <ChevronUp className="w-3 h-3" />
+            <ChevronUp className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
@@ -851,7 +851,7 @@ function NumberBox({
             className="flex-1 flex items-center justify-center text-slate-400 hover:text-amber-300 hover:bg-[#1a2436] border-t border-[#1f2937] transition-colors"
             aria-label={`Decrease ${label}`}
           >
-            <ChevronDown className="w-3 h-3" />
+            <ChevronDown className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
