@@ -86,9 +86,9 @@ export function SequencePreviewStrip() {
   return (
     <div
       data-testid="sequence-preview-strip"
-      className="h-[74px] shrink-0 bg-[#080c14] border border-[#1f2937] rounded-md px-2 py-1 flex items-center justify-between gap-3"
+      className="h-[74px] shrink-0 bg-[#080c14] border border-[#1f2937] rounded-md px-2 py-1 flex items-center gap-3 overflow-hidden"
     >
-      <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto">
+      <div className="shrink-0 max-w-[78%] flex items-center gap-1.5 overflow-x-auto">
         {completedUserSeqs.map((seq) => {
           const stackId = seq.acquiredStackId!;
           const stack = acquiredStacks[stackId];
@@ -112,11 +112,12 @@ export function SequencePreviewStrip() {
       </div>
 
       {signatureName && (
-        <div className="shrink-0 pl-3 pr-2 border-l border-[#1f2937] h-full flex items-center justify-end">
+        <div className="flex-1 min-w-[140px] h-full pl-3 pr-2 border-l border-[#1f2937] flex items-center justify-center">
           <span
             data-testid="user-signature-name"
             title={`Signed in as ${signatureName}`}
-            className="font-signature text-[28px] leading-none text-cyan-200/95 tracking-wide max-w-[260px] truncate select-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
+            className="text-[19px] leading-snug font-medium italic text-cyan-200/95 tracking-wide text-center px-1 whitespace-normal break-words line-clamp-2 select-none"
+            style={{ fontFamily: "'Segoe UI', 'Inter', system-ui, sans-serif" }}
           >
             {signatureName}
           </span>
