@@ -2,19 +2,19 @@
   "id": "knee",
   "label": "Knee",
   "dims": [
-    123,
-    231,
-    231
+    208,
+    208,
+    216
   ],
   "spacingMm": [
-    0.781,
-    0.779,
-    0.779
+    0.8,
+    0.8,
+    0.8
   ],
   "extentMm": [
-    96.0,
-    180.0,
-    180.0
+    166.4,
+    166.4,
+    172.8
   ],
   "defaultFovMm": 160,
   "defaultFovReadMm": 160,
@@ -32,28 +32,28 @@
     "STIR": "/volumes/knee/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 6.62,
-    "T2": 6.51,
-    "PD": 6.24,
-    "STIR": 6.79
+    "T1": 7.11,
+    "T2": 7.14,
+    "PD": 7.42,
+    "STIR": 7.4
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 3273,
-      "level": 1696
+      "window": 4018,
+      "level": 2078
     },
     "T2": {
-      "window": 3854,
-      "level": 1978
+      "window": 4018,
+      "level": 2078
     },
     "PD": {
-      "window": 3448,
-      "level": 1791
+      "window": 3989,
+      "level": 2089
     },
     "STIR": {
-      "window": 3954,
-      "level": 2028
+      "window": 3902,
+      "level": 2017
     }
   },
-  "sourceAttribution": "TotalSegmentator MRI (Zenodo 14710732, s0475) 3.0T high-resolution 3D knee resampled to 0.78 mm isotropic"
+  "sourceAttribution": "Co-registered 4-series clinical living-human knee MRI (SAG PD + COR PD FS + AX PD FS + SAG T2 FS, 0.80 mm isotropic, full 166 mm R-L medial-lateral soft tissues)"
 }

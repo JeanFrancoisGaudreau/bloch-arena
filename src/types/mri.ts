@@ -12,7 +12,18 @@ export type SpineScoutType = 'cervical' | 'thoracic' | 'lumbar';
 export type VolumeId = 'brain' | 'cervical' | 'thoracic' | 'lumbar' | 'shoulder' | 'knee' | 'abdomen';
 export type ContrastType = 'T1' | 'T2' | 'PD' | 'FLAIR' | 'STIR';
 export type StandardPlane = 'axial' | 'sagittal' | 'coronal';
-export type OversamplingOption = 0 | 0.5 | 1.0;
+export const PHASE_OVERSAMPLING_STEPS = [
+  0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0,
+] as const;
+export type OversamplingOption = (typeof PHASE_OVERSAMPLING_STEPS)[number];
+
+/** Clamp and snap a fractional phase-oversampling value (0..1) to the nearest 10% step. */
+export const snapPhaseOversampling = (fraction: number): OversamplingOption => {
+  if (!Number.isFinite(fraction)) return 0;
+  const clamped = Math.max(0, Math.min(1, fraction));
+  const idx = Math.round(clamped * 10);
+  return PHASE_OVERSAMPLING_STEPS[idx];
+};
 export type PhaseAxis = 'col' | 'row';
 
 export interface RegionManifest {
@@ -99,6 +110,60 @@ export interface SliceGeometry {
   sliceGap: number;
 }
 
+export interface SaturationBand {
+  id: 1 | 2;
+  enabled: boolean;
+  /** Center of the saturation slab in RAS world mm */
+  center: Vec3;
+  /** Unit normal vector of the saturation slab in RAS world mm */
+  normal: Vec3;
+  /** Slab thickness in mm (10..120 mm, default 40 mm) */
+  thicknessMm: number;
+}
+
+export const createDefaultSatBands = (): [SaturationBand, SaturationBand] => [
+  {
+    id: 1,
+    enabled: false,
+    center: [0, 55, 0],
+    normal: [0, 1, 0],
+    thicknessMm: 40,
+  },
+  {
+    id: 2,
+    enabled: false,
+    center: [0, 0, -65],
+    normal: [0, 0, 1],
+    thicknessMm: 40,
+  },
+];
+
+export const normalizeSatBands = (
+  raw?: SaturationBand[] | null
+): [SaturationBand, SaturationBand] => {
+  const defs = createDefaultSatBands();
+  if (!Array.isArray(raw) || raw.length === 0) return defs;
+  return [0, 1].map((idx) => {
+    const item = raw[idx];
+    const def = defs[idx];
+    if (!item || typeof item !== 'object') return def;
+    const c = Array.isArray(item.center) && item.center.length === 3 ? item.center : def.center;
+    const n = Array.isArray(item.normal) && item.normal.length === 3 ? item.normal : def.normal;
+    const nLen = Math.hypot(n[0], n[1], n[2]) || 1;
+    const thick =
+      typeof item.thicknessMm === 'number' && Number.isFinite(item.thicknessMm)
+        ? Math.max(10, Math.min(120, item.thicknessMm))
+        : def.thicknessMm;
+    return {
+      id: (idx + 1) as 1 | 2,
+      enabled: Boolean(item.enabled),
+      center: [Number(c[0]) || 0, Number(c[1]) || 0, Number(c[2]) || 0] as Vec3,
+      normal: [(Number(n[0]) || 0) / nLen, (Number(n[1]) || 0) / nLen, (Number(n[2]) || 0) / nLen] as Vec3,
+      thicknessMm: thick,
+    };
+  }) as [SaturationBand, SaturationBand];
+};
+
 export interface SequenceParams {
   trMs: number;
   teMs: number;
@@ -111,6 +176,8 @@ export interface SequenceParams {
   baseMatrix: number;
   nex: number;
   phaseOversampling: OversamplingOption;
+  /** Optional 1 or 2 3D spatial pre-saturation bands (REST slabs). */
+  satBands?: [SaturationBand, SaturationBand];
 }
 
 export interface SequenceKPIs {

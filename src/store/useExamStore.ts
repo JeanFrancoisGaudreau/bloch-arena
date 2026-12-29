@@ -1,12 +1,14 @@
 import { create } from 'zustand';
-import type {
-  AcquiredStack,
-  AnatomyId,
-  ProtocolSequence,
-  RegionManifest,
-  SequenceParams,
-  SpineScoutType,
-  VolumeId,
+import {
+  createDefaultSatBands,
+  normalizeSatBands,
+  type AcquiredStack,
+  type AnatomyId,
+  type ProtocolSequence,
+  type RegionManifest,
+  type SequenceParams,
+  type SpineScoutType,
+  type VolumeId,
 } from '../types/mri';
 import { createStandardGeometry } from '../engine/geometry';
 import { mprWorkerClient } from '../services/volumeService';
@@ -18,6 +20,7 @@ const nextSeqId = () => `seq-${Date.now().toString(36)}-${seqCounter++}`;
 
 const cloneParams = (p: SequenceParams): SequenceParams => ({
   ...p,
+  satBands: normalizeSatBands(p.satBands),
   geometry: {
     ...p.geometry,
     center: [...p.geometry.center] as [number, number, number],
@@ -31,6 +34,20 @@ const vecEqual = (a: [number, number, number], b: [number, number, number], eps 
   Math.abs(a[0] - b[0]) <= eps &&
   Math.abs(a[1] - b[1]) <= eps &&
   Math.abs(a[2] - b[2]) <= eps;
+
+const satBandsEqual = (a?: SequenceParams['satBands'], b?: SequenceParams['satBands']): boolean => {
+  const na = normalizeSatBands(a);
+  const nb = normalizeSatBands(b);
+  for (let i = 0; i < 2; i++) {
+    if (na[i].enabled !== nb[i].enabled) return false;
+    if (na[i].enabled) {
+      if (Math.abs(na[i].thicknessMm - nb[i].thicknessMm) > 1e-4) return false;
+      if (!vecEqual(na[i].center, nb[i].center)) return false;
+      if (!vecEqual(na[i].normal, nb[i].normal)) return false;
+    }
+  }
+  return true;
+};
 
 /** Returns true when no sequence parameter or planning geometry differs from its initial snapshot. */
 export const areSequenceParamsUnchanged = (
@@ -47,6 +64,7 @@ export const areSequenceParamsUnchanged = (
     a.baseMatrix === b.baseMatrix &&
     a.nex === b.nex &&
     Math.abs(a.phaseOversampling - b.phaseOversampling) <= 1e-4 &&
+    satBandsEqual(a.satBands, b.satBands) &&
     a.geometry.phaseAxis === b.geometry.phaseAxis &&
     Math.abs(a.geometry.fovRead - b.geometry.fovRead) <= 1e-4 &&
     Math.abs(a.geometry.fovPhase - b.geometry.fovPhase) <= 1e-4 &&
@@ -82,6 +100,7 @@ const defaultSequenceParams = (
     baseMatrix: 256,
     nex: 2,
     phaseOversampling: 0,
+    satBands: createDefaultSatBands(),
   };
 };
 
@@ -157,6 +176,12 @@ interface ExamState {
   getStackById: (stackId: string) => AcquiredStack | null;
   saveExamToFile: () => void;
   openExamFromFile: (file: File) => Promise<void>;
+  importProtocolIntoSession: (
+    anatomy: AnatomyId,
+    spineScout: SpineScoutType | null,
+    protocolSequences: Array<{ name: string; params: SequenceParams }>,
+    protocolName: string
+  ) => Promise<void>;
   clearToast: () => void;
 }
 
@@ -480,6 +505,52 @@ export const useExamStore = create<ExamState>((set, get) => ({
         loadError: err instanceof Error ? err.message : String(err),
       });
     }
+  },
+
+  importProtocolIntoSession: async (
+    anatomy: AnatomyId,
+    spineScout: SpineScoutType | null,
+    protocolSequences: Array<{ name: string; params: SequenceParams }>,
+    protocolName: string
+  ) => {
+    const resolvedSpine: SpineScoutType = spineScout ?? get().spineScout ?? 'cervical';
+    const targetVolumeId: VolumeId = anatomy === 'spine' ? resolvedSpine : anatomy;
+    const { examStarted, activeAnatomy, activeVolumeId, sequences } = get();
+
+    // Load the anatomy's scouts first if not already loaded for this exact region
+    if (!examStarted || activeAnatomy !== anatomy || activeVolumeId !== targetVolumeId) {
+      await get().loadAnatomy(anatomy, anatomy === 'spine' ? resolvedSpine : undefined);
+    }
+
+    const currentScouts = get().sequences.filter((s) => s.isScout);
+    // Keep any existing user sequences only if we're appending? For a clean protocol import, replace with scouts + imported planned sequences (all reset to "planned" / Not Completed, NO images!)
+    const imported: ProtocolSequence[] = protocolSequences.map((ps) => {
+      const cloned = cloneParams(ps.params);
+      return {
+        id: nextSeqId(),
+        name: ps.name,
+        status: 'planned',
+        params: cloned,
+        initialParams: cloneParams(cloned),
+        progress: 0,
+      };
+    });
+
+    const nextSeqs = [...currentScouts, ...imported];
+    set({
+      sequences: nextSeqs,
+      pendingUnmodifiedSeqId: null,
+      statusToast: `Imported "${protocolName}" (${imported.length} seq)`,
+    });
+    const planning = usePlanningStore.getState();
+    if (imported.length > 0) {
+      planning.selectSequence(imported[0].id, imported[0].params);
+    } else if (sequences.length === 0) {
+      planning.clearSelection();
+    }
+    setTimeout(() => {
+      if (get().statusToast?.startsWith('Imported "')) set({ statusToast: null });
+    }, 5000);
   },
 
   clearToast: () => set({ statusToast: null }),

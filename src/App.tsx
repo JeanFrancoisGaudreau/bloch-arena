@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AlertCircle, AlertTriangle, Loader2 } from 'lucide-react';
 import { TopHeaderBar } from './components/TopHeaderBar';
 import { ProtocolSidebar } from './components/ProtocolSidebar';
@@ -8,15 +8,26 @@ import { ParameterConsole } from './components/ParameterConsole';
 import { RegionPickerModal } from './components/RegionPickerModal';
 import { WelcomeAuthScreen } from './components/WelcomeAuthScreen';
 import { AdminUsersModal } from './components/AdminUsersModal';
+import {
+  StudentImportProtocolModal,
+  TeacherProtocolsModal,
+} from './components/ProtocolMenusModal';
 import { useAuthStore } from './store/useAuthStore';
 import { useExamStore } from './store/useExamStore';
 import { assetUrl } from './utils/assetUrl';
+
+const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000; // 60 minutes
 
 export function App() {
   const isRestoring = useAuthStore((s) => s.isRestoring);
   const authUser = useAuthStore((s) => s.user);
   const showAdminUsersModal = useAuthStore((s) => s.showAdminUsersModal);
+  const showTeacherProtocolsModal = useAuthStore((s) => s.showTeacherProtocolsModal);
+  const showStudentImportModal = useAuthStore((s) => s.showStudentImportModal);
   const restoreSession = useAuthStore((s) => s.restoreSession);
+  const signOut = useAuthStore((s) => s.signOut);
+
+  const lastActivityRef = useRef<number>(Date.now());
 
   const showRegionPicker = useExamStore((s) => s.showRegionPicker);
   const activeVolumeId = useExamStore((s) => s.activeVolumeId);
@@ -36,6 +47,77 @@ export function App() {
   useEffect(() => {
     void restoreSession();
   }, [restoreSession]);
+
+  // 60-minute inactivity auto-logout timer
+  useEffect(() => {
+    if (!authUser) return;
+
+    lastActivityRef.current = Date.now();
+    let timerId: number | null = null;
+
+    const clearTimer = () => {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+    };
+
+    const scheduleCheck = () => {
+      clearTimer();
+      const remaining = INACTIVITY_TIMEOUT_MS - (Date.now() - lastActivityRef.current);
+      if (remaining <= 0) {
+        signOut();
+        return;
+      }
+      timerId = window.setTimeout(() => {
+        if (Date.now() - lastActivityRef.current >= INACTIVITY_TIMEOUT_MS) {
+          signOut();
+        } else {
+          scheduleCheck();
+        }
+      }, remaining);
+    };
+
+    const handleActivity = () => {
+      const now = Date.now();
+      if (now - lastActivityRef.current >= 1000) {
+        lastActivityRef.current = now;
+        scheduleCheck();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (Date.now() - lastActivityRef.current >= INACTIVITY_TIMEOUT_MS) {
+          signOut();
+        } else {
+          scheduleCheck();
+        }
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      'mousemove',
+      'mousedown',
+      'click',
+      'keydown',
+      'wheel',
+      'touchstart',
+    ];
+    for (const evt of events) {
+      window.addEventListener(evt, handleActivity, { passive: true });
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    scheduleCheck();
+
+    return () => {
+      clearTimer();
+      for (const evt of events) {
+        window.removeEventListener(evt, handleActivity);
+      }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [authUser, signOut]);
 
   if (isRestoring) {
     return (
@@ -122,6 +204,9 @@ export function App() {
 
       {showRegionPicker && <RegionPickerModal />}
       {showAdminUsersModal && authUser.role === 'admin' && <AdminUsersModal />}
+      {showTeacherProtocolsModal &&
+        (authUser.role === 'teacher' || authUser.role === 'admin') && <TeacherProtocolsModal />}
+      {showStudentImportModal && <StudentImportProtocolModal />}
 
       {/* Unmodified Sequence Acquisition Warning Popup */}
       {pendingSeq && (

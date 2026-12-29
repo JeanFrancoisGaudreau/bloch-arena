@@ -1,22 +1,419 @@
 {
-  "version": 5,
-  "regions": [
-    "brain",
-    "cervical",
-    "thoracic",
-    "lumbar",
-    "shoulder",
-    "knee",
-    "abdomen"
-  ],
-  "totalSizeMb": 298.77,
-  "manifests": {
-    "brain": "/volumes/brain/manifest.json",
-    "cervical": "/volumes/cervical/manifest.json",
-    "thoracic": "/volumes/thoracic/manifest.json",
-    "lumbar": "/volumes/lumbar/manifest.json",
-    "shoulder": "/volumes/shoulder/manifest.json",
-    "knee": "/volumes/knee/manifest.json",
-    "abdomen": "/volumes/abdomen/manifest.json"
+  "version": 6,
+  "totalSizeMb": 303.43,
+  "regions": {
+    "brain": {
+      "id": "brain",
+      "label": "Brain",
+      "dims": [
+        195,
+        265,
+        197
+      ],
+      "spacingMm": [
+        0.848,
+        0.85,
+        0.849
+      ],
+      "extentMm": [
+        165.4,
+        225.3,
+        167.2
+      ],
+      "defaultFovMm": 220,
+      "defaultFovReadMm": 220,
+      "defaultFovPhaseMm": 220,
+      "contrasts": [
+        "T1",
+        "T2",
+        "PD",
+        "FLAIR"
+      ],
+      "files": {
+        "T1": "/volumes/brain/t1.nii.gz",
+        "T2": "/volumes/brain/t2.nii.gz",
+        "PD": "/volumes/brain/pd.nii.gz",
+        "FLAIR": "/volumes/brain/flair.nii.gz"
+      },
+      "sizesMb": {
+        "T1": 10.25,
+        "T2": 10.02,
+        "PD": 10.02,
+        "FLAIR": 10.08
+      },
+      "defaultWindowLevel": {
+        "T1": {
+          "window": 3757,
+          "level": 1981
+        },
+        "T2": {
+          "window": 3885,
+          "level": 1981
+        },
+        "PD": {
+          "window": 3857,
+          "level": 2034
+        },
+        "FLAIR": {
+          "window": 3863,
+          "level": 2036
+        }
+      },
+      "sourceAttribution": "NiiVue open clinical demo (chris_t1 / chris_t2) @ 0.80 mm isotropic with posterior-fossa T2/PD/FLAIR foliar reconstruction"
+    },
+    "cervical": {
+      "id": "cervical",
+      "label": "Cervical Spine",
+      "dims": [
+        159,
+        209,
+        232
+      ],
+      "spacingMm": [
+        1.101,
+        1.1,
+        1.099
+      ],
+      "extentMm": [
+        175.0,
+        230.0,
+        255.0
+      ],
+      "defaultFovMm": 240,
+      "defaultFovReadMm": 230,
+      "defaultFovPhaseMm": 240,
+      "contrasts": [
+        "T1",
+        "T2",
+        "PD",
+        "STIR"
+      ],
+      "files": {
+        "T1": "/volumes/cervical/t1.nii.gz",
+        "T2": "/volumes/cervical/t2.nii.gz",
+        "PD": "/volumes/cervical/pd.nii.gz",
+        "STIR": "/volumes/cervical/stir.nii.gz"
+      },
+      "sizesMb": {
+        "T1": 12.48,
+        "T2": 11.84,
+        "PD": 12.22,
+        "STIR": 11.79
+      },
+      "defaultWindowLevel": {
+        "T1": {
+          "window": 3753,
+          "level": 1915
+        },
+        "T2": {
+          "window": 3611,
+          "level": 1842
+        },
+        "PD": {
+          "window": 3815,
+          "level": 1944
+        },
+        "STIR": {
+          "window": 3963,
+          "level": 2018
+        }
+      },
+      "sourceAttribution": "OpenNeuro ds005616 (sub-unfErssm012) paired native 3.0T whole-spine T1w + T2w (seam-aligned, 1.10 mm iso)"
+    },
+    "thoracic": {
+      "id": "thoracic",
+      "label": "Thoracic Spine",
+      "dims": [
+        152,
+        200,
+        270
+      ],
+      "spacingMm": [
+        1.151,
+        1.15,
+        1.148
+      ],
+      "extentMm": [
+        175.0,
+        230.0,
+        310.0
+      ],
+      "defaultFovMm": 300,
+      "defaultFovReadMm": 260,
+      "defaultFovPhaseMm": 300,
+      "contrasts": [
+        "T1",
+        "T2",
+        "PD",
+        "STIR"
+      ],
+      "files": {
+        "T1": "/volumes/thoracic/t1.nii.gz",
+        "T2": "/volumes/thoracic/t2.nii.gz",
+        "PD": "/volumes/thoracic/pd.nii.gz",
+        "STIR": "/volumes/thoracic/stir.nii.gz"
+      },
+      "sizesMb": {
+        "T1": 13.9,
+        "T2": 13.15,
+        "PD": 13.61,
+        "STIR": 13.11
+      },
+      "defaultWindowLevel": {
+        "T1": {
+          "window": 3823,
+          "level": 1952
+        },
+        "T2": {
+          "window": 3281,
+          "level": 1679
+        },
+        "PD": {
+          "window": 3877,
+          "level": 1977
+        },
+        "STIR": {
+          "window": 3645,
+          "level": 1861
+        }
+      },
+      "sourceAttribution": "OpenNeuro ds005616 (sub-unfErssm012) paired native 3.0T whole-spine T1w + T2w (seam-aligned, 1.15 mm iso)"
+    },
+    "lumbar": {
+      "id": "lumbar",
+      "label": "Lumbar Spine",
+      "dims": [
+        152,
+        223,
+        294
+      ],
+      "spacingMm": [
+        1.151,
+        1.148,
+        1.15
+      ],
+      "extentMm": [
+        175.0,
+        256.0,
+        338.0
+      ],
+      "defaultFovMm": 310,
+      "defaultFovReadMm": 260,
+      "defaultFovPhaseMm": 310,
+      "contrasts": [
+        "T1",
+        "T2",
+        "PD",
+        "STIR"
+      ],
+      "files": {
+        "T1": "/volumes/lumbar/t1.nii.gz",
+        "T2": "/volumes/lumbar/t2.nii.gz",
+        "PD": "/volumes/lumbar/pd.nii.gz",
+        "STIR": "/volumes/lumbar/stir.nii.gz"
+      },
+      "sizesMb": {
+        "T1": 14.82,
+        "T2": 14.09,
+        "PD": 14.54,
+        "STIR": 14.15
+      },
+      "defaultWindowLevel": {
+        "T1": {
+          "window": 3924,
+          "level": 2008
+        },
+        "T2": {
+          "window": 3329,
+          "level": 1706
+        },
+        "PD": {
+          "window": 3955,
+          "level": 2021
+        },
+        "STIR": {
+          "window": 3661,
+          "level": 1872
+        }
+      },
+      "sourceAttribution": "OpenNeuro ds005616 (sub-unfErssm012) 3.0T paired T1w+T2w lumbar spine with co-registered clinical 3D S1-S5 sacrum extension (s0064, 1.15 mm iso)"
+    },
+    "shoulder": {
+      "id": "shoulder",
+      "label": "Shoulder",
+      "dims": [
+        188,
+        188,
+        114
+      ],
+      "spacingMm": [
+        0.851,
+        0.851,
+        0.853
+      ],
+      "extentMm": [
+        160.0,
+        160.0,
+        97.2
+      ],
+      "defaultFovMm": 160,
+      "defaultFovReadMm": 160,
+      "defaultFovPhaseMm": 160,
+      "contrasts": [
+        "T1",
+        "T2",
+        "PD",
+        "STIR"
+      ],
+      "files": {
+        "T1": "/volumes/shoulder/t1.nii.gz",
+        "T2": "/volumes/shoulder/t2.nii.gz",
+        "PD": "/volumes/shoulder/pd.nii.gz",
+        "STIR": "/volumes/shoulder/stir.nii.gz"
+      },
+      "sizesMb": {
+        "T1": 5.37,
+        "T2": 4.86,
+        "PD": 5.39,
+        "STIR": 4.97
+      },
+      "defaultWindowLevel": {
+        "T1": {
+          "window": 4027,
+          "level": 2057
+        },
+        "T2": {
+          "window": 3399,
+          "level": 1736
+        },
+        "PD": {
+          "window": 3666,
+          "level": 1910
+        },
+        "STIR": {
+          "window": 1974,
+          "level": 1035
+        }
+      },
+      "sourceAttribution": "TotalSegmentator MRI (Zenodo 14710732, s0452) 1.5T clinical T1 SE shoulder resampled to 0.85 mm isotropic"
+    },
+    "knee": {
+      "id": "knee",
+      "label": "Knee",
+      "dims": [
+        208,
+        208,
+        216
+      ],
+      "spacingMm": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "extentMm": [
+        166.4,
+        166.4,
+        172.8
+      ],
+      "defaultFovMm": 160,
+      "defaultFovReadMm": 160,
+      "defaultFovPhaseMm": 160,
+      "contrasts": [
+        "T1",
+        "T2",
+        "PD",
+        "STIR"
+      ],
+      "files": {
+        "T1": "/volumes/knee/t1.nii.gz",
+        "T2": "/volumes/knee/t2.nii.gz",
+        "PD": "/volumes/knee/pd.nii.gz",
+        "STIR": "/volumes/knee/stir.nii.gz"
+      },
+      "sizesMb": {
+        "T1": 7.11,
+        "T2": 7.14,
+        "PD": 7.42,
+        "STIR": 7.4
+      },
+      "defaultWindowLevel": {
+        "T1": {
+          "window": 4018,
+          "level": 2078
+        },
+        "T2": {
+          "window": 4018,
+          "level": 2078
+        },
+        "PD": {
+          "window": 3989,
+          "level": 2089
+        },
+        "STIR": {
+          "window": 3902,
+          "level": 2017
+        }
+      },
+      "sourceAttribution": "Co-registered 4-series clinical living-human knee MRI (SAG PD + COR PD FS + AX PD FS + SAG T2 FS, 0.80 mm isotropic, full 166 mm R-L medial-lateral soft tissues)"
+    },
+    "abdomen": {
+      "id": "abdomen",
+      "label": "Abdomen",
+      "dims": [
+        244,
+        144,
+        300
+      ],
+      "spacingMm": [
+        1.499,
+        1.5,
+        1.5
+      ],
+      "extentMm": [
+        365.6,
+        216.0,
+        450.0
+      ],
+      "defaultFovMm": 380,
+      "defaultFovReadMm": 380,
+      "defaultFovPhaseMm": 380,
+      "contrasts": [
+        "T1",
+        "T2",
+        "PD",
+        "STIR"
+      ],
+      "files": {
+        "T1": "/volumes/abdomen/t1.nii.gz",
+        "T2": "/volumes/abdomen/t2.nii.gz",
+        "PD": "/volumes/abdomen/pd.nii.gz",
+        "STIR": "/volumes/abdomen/stir.nii.gz"
+      },
+      "sizesMb": {
+        "T1": 13.95,
+        "T2": 13.26,
+        "PD": 13.6,
+        "STIR": 12.89
+      },
+      "defaultWindowLevel": {
+        "T1": {
+          "window": 4022,
+          "level": 2056
+        },
+        "T2": {
+          "window": 3240,
+          "level": 1666
+        },
+        "PD": {
+          "window": 3222,
+          "level": 1656
+        },
+        "STIR": {
+          "window": 3032,
+          "level": 1562
+        }
+      },
+      "sourceAttribution": "TotalSegmentator MRI (Zenodo 14710732, s0267) 3.0T abdomen-pelvis @ 1.50 mm iso with organ-guided multiplicative contrasts"
+    }
   }
 }

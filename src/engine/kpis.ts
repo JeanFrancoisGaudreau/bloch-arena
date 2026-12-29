@@ -84,7 +84,10 @@ export const computeRequiredConcatForTr = (
   );
 };
 
-export const computeSequenceKPIs = (params: SequenceParams): SequenceKPIs => {
+export const computeSequenceKPIs = (
+  params: SequenceParams,
+  baselineParams?: SequenceParams
+): SequenceKPIs => {
   const {
     geometry,
     baseMatrix,
@@ -128,12 +131,18 @@ export const computeSequenceKPIs = (params: SequenceParams): SequenceKPIs => {
   const effectiveConcat = Math.max(requestedConcat, minRequiredConcat);
 
   const sigEff = computeSignalEfficiency(effectiveTrMs, teMs, tiMs);
-  const snrRel = geomSnr * sigEff;
+  const rawSnrRel = geomSnr * sigEff;
 
-  const peSteps = matrixPhase * (1 + phaseOversampling);
-  const shots = Math.ceil(peSteps / effectiveEtl);
-  // Strictly linear NEX scaling: doubling NEX exactly doubles Scan Time while SNR scales as sqrt(NEX)
-  const scanTimeSeconds = shots * nex * effectiveConcat * (effectiveTrMs / 1000);
+  let snrRel = rawSnrRel;
+  if (baselineParams) {
+    const baseKpis = computeSequenceKPIs(baselineParams);
+    snrRel = baseKpis.snrRel > 1e-6 ? rawSnrRel / baseKpis.snrRel : 1;
+  }
+
+  const peStepsBase = Math.ceil(matrixPhase / effectiveEtl);
+  // Strictly linear scaling with NEX and (1 + phaseOversampling) while SNR scales as sqrt(NEX * (1 + phaseOversampling))
+  const scanTimeSeconds =
+    peStepsBase * (1 + phaseOversampling) * nex * effectiveConcat * (effectiveTrMs / 1000);
 
   return {
     matrixRead,

@@ -2,23 +2,23 @@
   "id": "lumbar",
   "label": "Lumbar Spine",
   "dims": [
-    156,
-    210,
-    250
+    152,
+    223,
+    294
   ],
   "spacingMm": [
-    1.122,
-    1.119,
-    1.12
+    1.151,
+    1.148,
+    1.15
   ],
   "extentMm": [
     175.0,
-    235.0,
-    280.0
+    256.0,
+    338.0
   ],
-  "defaultFovMm": 280,
-  "defaultFovReadMm": 250,
-  "defaultFovPhaseMm": 280,
+  "defaultFovMm": 310,
+  "defaultFovReadMm": 260,
+  "defaultFovPhaseMm": 310,
   "contrasts": [
     "T1",
     "T2",
@@ -32,28 +32,28 @@
     "STIR": "/volumes/lumbar/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 14.37,
-    "T2": 13.7,
-    "PD": 14.11,
-    "STIR": 13.67
+    "T1": 14.82,
+    "T2": 14.09,
+    "PD": 14.54,
+    "STIR": 14.15
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 4000,
-      "level": 2046
+      "window": 3924,
+      "level": 2008
     },
     "T2": {
-      "window": 3375,
-      "level": 1728
+      "window": 3329,
+      "level": 1706
     },
     "PD": {
-      "window": 4017,
-      "level": 2050
+      "window": 3955,
+      "level": 2021
     },
     "STIR": {
-      "window": 3715,
-      "level": 1898
+      "window": 3661,
+      "level": 1872
     }
   },
-  "sourceAttribution": "OpenNeuro ds005616 (sub-unfErssm012) paired native 3.0T whole-spine T1w + T2w (seam-aligned, 1.12 mm iso)"
+  "sourceAttribution": "OpenNeuro ds005616 (sub-unfErssm012) 3.0T paired T1w+T2w lumbar spine with co-registered clinical 3D S1-S5 sacrum extension (s0064, 1.15 mm iso)"
 }

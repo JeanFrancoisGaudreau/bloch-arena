@@ -7,7 +7,10 @@ export function WelcomeAuthScreen() {
   const pendingPasswordChange = useAuthStore((s) => s.pendingPasswordChange);
   const isSubmitting = useAuthStore((s) => s.isSubmitting);
   const error = useAuthStore((s) => s.error);
+  const showResetPasswordOption = useAuthStore((s) => s.showResetPasswordOption);
+  const resetNotice = useAuthStore((s) => s.resetNotice);
   const signIn = useAuthStore((s) => s.signIn);
+  const requestPasswordReset = useAuthStore((s) => s.requestPasswordReset);
   const submitPasswordChange = useAuthStore((s) => s.submitPasswordChange);
   const cancelPasswordChange = useAuthStore((s) => s.cancelPasswordChange);
   const clearError = useAuthStore((s) => s.clearError);
@@ -132,6 +135,16 @@ export function WelcomeAuthScreen() {
                 />
               </div>
 
+              {resetNotice && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 px-3 py-2.5 rounded-lg bg-emerald-500/12 border border-emerald-500/40 text-emerald-200 text-xs"
+                >
+                  <KeyRound className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+                  <span>{resetNotice}</span>
+                </div>
+              )}
+
               {displayError && (
                 <div
                   role="alert"
@@ -140,6 +153,18 @@ export function WelcomeAuthScreen() {
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
                   <span>{displayError}</span>
                 </div>
+              )}
+
+              {showResetPasswordOption && (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => void requestPasswordReset(username)}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/55 text-amber-200 font-semibold text-xs transition-colors disabled:opacity-60"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Reset Password (Send Temporary Password by Email)</span>
+                </button>
               )}
 
               <button
@@ -246,6 +271,16 @@ export function WelcomeAuthScreen() {
                 />
               </div>
 
+              {resetNotice && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 px-3 py-2.5 rounded-lg bg-emerald-500/12 border border-emerald-500/40 text-emerald-200 text-xs"
+                >
+                  <KeyRound className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+                  <span>{resetNotice}</span>
+                </div>
+              )}
+
               {displayError && (
                 <div
                   role="alert"
@@ -254,6 +289,18 @@ export function WelcomeAuthScreen() {
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
                   <span>{displayError}</span>
                 </div>
+              )}
+
+              {showResetPasswordOption && (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => void requestPasswordReset(username)}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/55 text-amber-200 font-semibold text-xs transition-colors disabled:opacity-60"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Reset Password (Send Temporary Password by Email)</span>
+                </button>
               )}
 
               <button

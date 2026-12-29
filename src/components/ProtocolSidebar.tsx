@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  Compass,
   Copy,
   GripVertical,
   Loader2,
@@ -110,16 +111,29 @@ export function ProtocolSidebar() {
             const isEditing = editingId === seq.id;
 
             if (isScout) {
-              const scoutAccent =
+              const scoutStyle =
                 seq.id === 'scout-sagittal'
-                  ? 'border-cyan-500/35 text-cyan-300'
+                  ? {
+                      card: 'bg-[#0a1d2a]/90 border-cyan-500/45 border-l-[3px] border-l-cyan-400 hover:bg-[#0e2636]',
+                      icon: 'text-cyan-300',
+                      badge: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50',
+                    }
                   : seq.id === 'scout-coronal'
-                  ? 'border-orange-500/35 text-orange-300'
-                  : 'border-sky-500/35 text-sky-300';
+                  ? {
+                      card: 'bg-[#20160d]/90 border-orange-500/45 border-l-[3px] border-l-orange-400 hover:bg-[#2b1e12]',
+                      icon: 'text-orange-300',
+                      badge: 'bg-orange-500/20 text-orange-200 border-orange-400/50',
+                    }
+                  : {
+                      card: 'bg-[#0c1a2e]/90 border-sky-500/45 border-l-[3px] border-l-sky-400 hover:bg-[#11243d]',
+                      icon: 'text-sky-300',
+                      badge: 'bg-sky-500/20 text-sky-200 border-sky-400/50',
+                    };
 
               return (
                 <div
                   key={seq.id}
+                  data-testid={`scout-seq-${seq.id}`}
                   draggable={isCompleted}
                   onDragStart={(e) => {
                     if (isCompleted && seq.acquiredStackId) {
@@ -131,25 +145,28 @@ export function ProtocolSidebar() {
                       assignStackToViewport(activeViewportIndex, seq.acquiredStackId);
                     }
                   }}
-                  title="Drag into any box or double-click to display scout"
-                  className={`rounded-lg border px-2 py-1.5 transition-all cursor-grab active:cursor-grabbing bg-[#0c121e] ${scoutAccent} hover:bg-[#131d2e]`}
+                  title="Localizer / Scout — drag into any box or double-click to display"
+                  className={`rounded-lg border px-2 py-1.5 transition-all cursor-grab active:cursor-grabbing ${scoutStyle.card}`}
                 >
                   <div className="flex items-center justify-between gap-1.5">
                     <div className="flex items-center gap-1 min-w-0">
-                      <GripVertical className="w-3 h-3 text-slate-500 shrink-0" />
+                      <GripVertical className="w-3 h-3 text-slate-400/80 shrink-0" />
+                      <Compass className={`w-3.5 h-3.5 shrink-0 ${scoutStyle.icon}`} />
                       <span className="text-[11px] font-semibold text-slate-100 truncate">
                         {idx + 1}. {seq.name}
                       </span>
                     </div>
-                    <span className="text-[8.5px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-slate-800/90 text-cyan-300 border border-cyan-500/30 shrink-0">
+                    <span
+                      className={`text-[8.5px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border shrink-0 ${scoutStyle.badge}`}
+                    >
                       Scout
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[9px] font-mono text-slate-400 mt-1 pl-4">
+                  <div className="flex items-center justify-between text-[9px] font-mono text-slate-300/85 mt-1 pl-4">
                     <span>
-                      {seq.params.geometry.numSlices} sl · {seq.params.geometry.sliceThickness.toFixed(1)} mm · Low-res
+                      {seq.params.geometry.numSlices} sl · {seq.params.geometry.sliceThickness.toFixed(1)} mm · Localizer
                     </span>
-                    <span className="text-emerald-400 flex items-center gap-0.5">
+                    <span className="text-emerald-300 flex items-center gap-0.5">
                       <CheckCircle2 className="w-2.5 h-2.5" />
                       OK
                     </span>
@@ -203,7 +220,7 @@ export function ProtocolSidebar() {
                   <div className="flex items-center justify-between mt-1.5 pt-1 border-t border-[#1c2432]">
                     <span className={`flex items-center gap-1 text-[9.5px] font-mono ${isRedShown ? 'text-red-300' : 'text-slate-400'}`}>
                       <CheckCircle2 className={`w-3 h-3 ${isRedShown ? 'text-red-400' : 'text-slate-500'}`} />
-                      {isRedShown ? 'Red planning box shown' : 'Completed sequence'}
+                      Completed sequence
                     </span>
                     <div
                       className="flex items-center gap-1 opacity-80 group-hover:opacity-100"

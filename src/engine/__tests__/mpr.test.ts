@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { SequenceParams, TissueModel, VolumeData } from '../../types/mri';
+import {
+  PHASE_OVERSAMPLING_STEPS,
+  snapPhaseOversampling,
+  type SequenceParams,
+  type TissueModel,
+  type VolumeData,
+} from '../../types/mri';
 import { buildTissueModelFromVolumes, synthesizeVolumeForParams } from '../contrastModel';
 import {
   createStandardGeometry,
@@ -10,6 +16,7 @@ import {
   getSlicePlane,
   intersectBoundedRectWithPlane,
   intersectTwoPlanesClipped,
+  projectSatBandOntoViewport,
   projectSequenceOntoViewport,
   rotateGeometryAroundAxis,
 } from '../geometry';
@@ -21,7 +28,7 @@ import {
 } from '../kpis';
 import { areSequenceParamsUnchanged } from '../../store/useExamStore';
 import { usePlanningStore } from '../../store/usePlanningStore';
-import { resliceStack } from '../reslicer';
+import { BASE_NOISE_SIGMA, MAX_NOISE_SIGMA, resliceStack } from '../reslicer';
 import { cross, dot, length, normalize } from '../vec3';
 
 const createTestVolume = (nx: number, ny: number, nz: number, fill = 0): VolumeData => {
@@ -180,10 +187,14 @@ describe('Pure TI Contrast Synthesis', () => {
 });
 
 describe('Reslicer, NEX, ETL & Concat', () => {
-  it('reduces empirical noise std by ~2x when increasing NEX from 1 to 4', () => {
+  it('reduces empirical noise std by ~2x when increasing NEX from 1 to 4 at halved 82.5 baseline noise', () => {
+    expect(BASE_NOISE_SIGMA).toBe(82.5);
+    expect(MAX_NOISE_SIGMA).toBe(1400);
+
     const vol = createTestVolume(200, 200, 9, 2200);
     const geom = { ...createStandardGeometry('axial', 160, 160), numSlices: 1, sliceThickness: 3.5 };
-    const r1 = resliceStack(vol, baseParams({ geometry: geom, baseMatrix: 256, nex: 1 }), { seed: 42, disableWrap: true });
+    const p1 = baseParams({ geometry: geom, baseMatrix: 256, nex: 1 });
+    const r1 = resliceStack(vol, p1, { seed: 42, disableWrap: true });
     const r4 = resliceStack(vol, baseParams({ geometry: geom, baseMatrix: 256, nex: 4 }), { seed: 42, disableWrap: true });
 
     const std = (arr: Float32Array) => {
@@ -194,7 +205,12 @@ describe('Reslicer, NEX, ETL & Concat', () => {
       for (let i = 0; i < arr.length; i++) v += (arr[i] - mean) * (arr[i] - mean);
       return Math.sqrt(v / arr.length);
     };
-    const ratio = std(r1.slices[0].data) / std(r4.slices[0].data);
+    const expectedSigma1 = 82.5 / computeSequenceKPIs(p1).geomSnr;
+    const empStd1 = std(r1.slices[0].data);
+    expect(empStd1).toBeGreaterThan(expectedSigma1 * 0.9);
+    expect(empStd1).toBeLessThan(expectedSigma1 * 1.1);
+
+    const ratio = empStd1 / std(r4.slices[0].data);
     expect(ratio).toBeGreaterThan(1.8);
     expect(ratio).toBeLessThan(2.2);
   });
@@ -250,6 +266,126 @@ describe('Reslicer, NEX, ETL & Concat', () => {
     expect(k4.snrRel / k1.snrRel).toBeCloseTo(2, 6);
     expect(k3.isNexDiminishingReturns).toBe(false);
     expect(k4.isNexDiminishingReturns).toBe(NEX_DIMINISHING_RETURNS <= 4);
+  });
+
+  it('steps Phase Oversampling in 10% increments (0%..100%) and scales Scan Time linearly, Rel. SNR by sqrt(1+os), and keeps Voxel Size constant', () => {
+    expect(PHASE_OVERSAMPLING_STEPS).toEqual([
+      0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0,
+    ]);
+    expect(snapPhaseOversampling(0.24)).toBe(0.2);
+    expect(snapPhaseOversampling(0.26)).toBe(0.3);
+    expect(snapPhaseOversampling(0.7)).toBe(0.7);
+
+    // Even with small matrix (128) and high ETL (32), every 10% step smoothly updates Scan Time & SNR
+    const k0 = computeSequenceKPIs(baseParams({ baseMatrix: 128, etl: 32, phaseOversampling: 0 }));
+    let prevTime = k0.scanTimeSeconds;
+    let prevSnr = k0.snrRel;
+
+    for (const os of PHASE_OVERSAMPLING_STEPS.slice(1)) {
+      const k = computeSequenceKPIs(baseParams({ baseMatrix: 128, etl: 32, phaseOversampling: os }));
+      expect(k.scanTimeSeconds).toBeCloseTo(k0.scanTimeSeconds * (1 + os), 6);
+      expect(k.snrRel).toBeCloseTo(k0.snrRel * Math.sqrt(1 + os), 6);
+      expect(k.pixelReadMm).toBeCloseTo(k0.pixelReadMm, 6);
+      expect(k.pixelPhaseMm).toBeCloseTo(k0.pixelPhaseMm, 6);
+      expect(k.voxelVolumeMm3).toBeCloseTo(k0.voxelVolumeMm3, 6);
+      expect(k.scanTimeSeconds).toBeGreaterThan(prevTime);
+      expect(k.snrRel).toBeGreaterThan(prevSnr);
+      prevTime = k.scanTimeSeconds;
+      prevSnr = k.snrRel;
+    }
+  });
+
+  it('initializes REL SNR to 100% against baseline params and recalculates dynamically on changes', () => {
+    const baseline = baseParams({ trMs: 2800, teMs: 95, nex: 2, baseMatrix: 256 });
+    const kBase = computeSequenceKPIs(baseline, baseline);
+    expect(kBase.snrPercent).toBe(100);
+    expect(kBase.snrRel).toBeCloseTo(1, 6);
+
+    const kHigherNex = computeSequenceKPIs({ ...baseline, nex: 8 }, baseline);
+    expect(kHigherNex.snrPercent).toBeGreaterThan(190);
+    expect(kHigherNex.snrPercent).toBeLessThan(210);
+
+    const kSmallerVoxel = computeSequenceKPIs(
+      { ...baseline, baseMatrix: 512 },
+      baseline
+    );
+    expect(kSmallerVoxel.snrPercent).toBeLessThan(100);
+  });
+
+  it('renders S-I phase-encoding foldover artifact when oversampling < 70% and clears it at >= 70%', () => {
+    const vol = createTestVolume(121, 121, 121, 0);
+    // Place bright tissue strictly inside the bottom/inferior edge (z ~ -52..-42 mm within 120 mm FOV)
+    for (let kz = 8; kz <= 18; kz++) {
+      for (let jj = 50; jj <= 70; jj++) {
+        for (let ii = 50; ii <= 70; ii++) {
+          vol.data[kz * 121 * 121 + jj * 121 + ii] = 3000;
+        }
+      }
+    }
+    // Sagittal slice with phaseAxis = 'col' gives PE = S - I
+    const geom = { ...createStandardGeometry('sagittal', 120, 120), numSlices: 1, sliceThickness: 3 };
+    expect(getPhaseEncodingDropdownState(geom).current).toBe('S - I');
+
+    const wrap0 = resliceStack(vol, baseParams({ geometry: geom, baseMatrix: 128, phaseOversampling: 0 }), { disableNoise: true });
+    const wrap40 = resliceStack(vol, baseParams({ geometry: geom, baseMatrix: 128, phaseOversampling: 0.4 }), { disableNoise: true });
+    const wrap70 = resliceStack(vol, baseParams({ geometry: geom, baseMatrix: 128, phaseOversampling: 0.7 }), { disableNoise: true });
+
+    // Top-center pixel (r=12) should receive folded signal from the bright inferior edge at 0% and less at 40%, none at 70%
+    const topMid = 12 * wrap0.slices[0].width + 64;
+    expect(wrap0.slices[0].data[topMid]).toBeGreaterThan(500);
+    expect(wrap40.slices[0].data[topMid]).toBeLessThan(wrap0.slices[0].data[topMid]);
+    expect(wrap70.slices[0].data[topMid]).toBeLessThan(50);
+  });
+
+  it('projects 1 or 2 oblique 3D Spatial Saturation Bands onto viewports and suppresses signal within saturated slabs', () => {
+    const vol = createTestVolume(121, 121, 21, 2800);
+    const geom = { ...createStandardGeometry('axial', 120, 120), numSlices: 1, sliceThickness: 3 };
+    const angle = (30 * Math.PI) / 180;
+
+    // Band 1: tilted 30 deg in X-Y plane centered at origin (20 mm thick)
+    // Band 2: parallel to Y=40 mm (anterior band, 20 mm thick)
+    const satBands: SequenceParams['satBands'] = [
+      {
+        id: 1,
+        enabled: true,
+        center: [0, 0, 0],
+        normal: [Math.cos(angle), Math.sin(angle), 0],
+        thicknessMm: 20,
+      },
+      {
+        id: 2,
+        enabled: true,
+        center: [0, 40, 0],
+        normal: [0, 1, 0],
+        thicknessMm: 20,
+      },
+    ];
+
+    const stack = resliceStack(
+      vol,
+      baseParams({ geometry: geom, baseMatrix: 120, satBands }),
+      { disableNoise: true, disableWrap: true }
+    );
+    const slice = stack.slices[0];
+
+    // Projection onto Axial plane should yield stripe overlays for both bands
+    const p1 = projectSatBandOntoViewport(slice.plane, satBands[0]);
+    const p2 = projectSatBandOntoViewport(slice.plane, satBands[1]);
+    expect(p1?.mode).toBe('stripe');
+    expect(p2?.mode).toBe('stripe');
+
+    // Center pixel (world ~ [0, 0, 0]) lies inside Band 1 -> heavily suppressed (~3% of 2800 = ~84)
+    const centerVal = slice.data[60 * 120 + 60];
+    expect(centerVal).toBeLessThan(200);
+
+    // Anterior pixel at row ~ 20 (since Axial e2=[0,-1,0], row 20 -> world Y = +40 mm) lies inside Band 2 -> suppressed!
+    const band2Val = slice.data[20 * 120 + 60];
+    expect(band2Val).toBeLessThan(200);
+
+    // Posterior-left pixel well outside both bands (row 100 -> Y = -40, col 20 -> X = +40; dist to Band 1 = |40*0.866 - 40*0.5| = 14.64 > 12, dist to Band 2 = 80 > 12)
+    // Pick row 105 (Y = -45), col 15 (X = +45): dist to Band 1 = |45*0.866 - 45*0.5| = 16.47 mm > 12 mm -> unsuppressed (~2800)!
+    const clearVal = slice.data[105 * 120 + 15];
+    expect(clearVal).toBeGreaterThan(2650);
   });
 
   it('disables the slice-normal axis in Phase Encoding Direction dropdown for Ax/Sag/Cor', () => {

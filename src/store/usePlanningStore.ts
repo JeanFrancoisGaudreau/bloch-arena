@@ -1,11 +1,14 @@
 import { create } from 'zustand';
-import type {
-  AcquiredStack,
-  ProtocolSequence,
-  SequenceParams,
-  SliceGeometry,
-  StandardPlane,
-  ViewportState,
+import {
+  createDefaultSatBands,
+  normalizeSatBands,
+  type AcquiredStack,
+  type ProtocolSequence,
+  type SaturationBand,
+  type SequenceParams,
+  type SliceGeometry,
+  type StandardPlane,
+  type ViewportState,
 } from '../types/mri';
 import { createStandardGeometry, rotateGeometryAroundAxis } from '../engine/geometry';
 import { computeMinTrMs, computeRequiredConcatForTr } from '../engine/kpis';
@@ -24,6 +27,7 @@ const defaultParams: SequenceParams = {
   baseMatrix: 256,
   nex: 2,
   phaseOversampling: 0,
+  satBands: createDefaultSatBands(),
 };
 
 const makeInitialViewports = (): [ViewportState, ViewportState, ViewportState] => [
@@ -67,6 +71,7 @@ const makeInitialViewports = (): [ViewportState, ViewportState, ViewportState] =
 
 const cloneParams = (p: SequenceParams): SequenceParams => ({
   ...p,
+  satBands: normalizeSatBands(p.satBands),
   geometry: {
     ...p.geometry,
     center: [...p.geometry.center] as [number, number, number],
@@ -107,6 +112,9 @@ interface PlanningState {
   updateParams: (patch: Partial<SequenceParams>) => void;
   updateGeometry: (patch: Partial<SliceGeometry>) => void;
   setGeometryDirect: (geom: SliceGeometry) => void;
+  setSatBandCount: (count: 0 | 1 | 2) => void;
+  updateSatBand: (bandId: 1 | 2, patch: Partial<SaturationBand>) => void;
+  resetSatBands: () => void;
   setSyncConcatWithTr: (v: boolean) => void;
   applyContrastPreset: (preset: ContrastQuickPreset) => void;
   translateInPlane: (dxMm: number, dyMm: number, viewportId: 0 | 1 | 2) => void;
@@ -353,6 +361,78 @@ export const usePlanningStore = create<PlanningState>((set, get) => ({
   setGeometryDirect: (geom) => {
     const { selectedSequenceId, activeParams } = get();
     const next: SequenceParams = { ...activeParams, geometry: geom };
+    set({ activeParams: next });
+    syncToExamStore(selectedSequenceId, next);
+  },
+
+  setSatBandCount: (count) => {
+    const { selectedSequenceId, activeParams } = get();
+    const bands = normalizeSatBands(activeParams.satBands);
+    const fovScale = Math.max(80, Math.min(260, activeParams.geometry.fovRead)) * 0.34;
+    // When first enabling a band still sitting at origin-ish untouched defaults, place it cleanly near the active FOV box
+    if (count >= 1 && !bands[0].enabled) {
+      bands[0] = {
+        ...bands[0],
+        enabled: true,
+        center: [
+          activeParams.geometry.center[0],
+          activeParams.geometry.center[1] + fovScale,
+          activeParams.geometry.center[2],
+        ],
+      };
+    } else {
+      bands[0] = { ...bands[0], enabled: count >= 1 };
+    }
+    if (count >= 2 && !bands[1].enabled) {
+      bands[1] = {
+        ...bands[1],
+        enabled: true,
+        center: [
+          activeParams.geometry.center[0],
+          activeParams.geometry.center[1],
+          activeParams.geometry.center[2] - fovScale,
+        ],
+      };
+    } else {
+      bands[1] = { ...bands[1], enabled: count >= 2 };
+    }
+    const next: SequenceParams = { ...activeParams, satBands: bands };
+    set({ activeParams: next });
+    syncToExamStore(selectedSequenceId, next);
+  },
+
+  updateSatBand: (bandId, patch) => {
+    const { selectedSequenceId, activeParams } = get();
+    const bands = normalizeSatBands(activeParams.satBands);
+    const idx = bandId === 1 ? 0 : 1;
+    bands[idx] = normalizeSatBands([
+      idx === 0 ? { ...bands[0], ...patch } : bands[0],
+      idx === 1 ? { ...bands[1], ...patch } : bands[1],
+    ])[idx];
+    const next: SequenceParams = { ...activeParams, satBands: bands };
+    set({ activeParams: next });
+    syncToExamStore(selectedSequenceId, next);
+  },
+
+  resetSatBands: () => {
+    const { selectedSequenceId, activeParams } = get();
+    const cur = normalizeSatBands(activeParams.satBands);
+    const count: 0 | 1 | 2 = cur[0].enabled && cur[1].enabled ? 2 : cur[0].enabled ? 1 : 0;
+    const fresh = createDefaultSatBands();
+    const fovScale = Math.max(80, Math.min(260, activeParams.geometry.fovRead)) * 0.34;
+    fresh[0].enabled = count >= 1;
+    fresh[0].center = [
+      activeParams.geometry.center[0],
+      activeParams.geometry.center[1] + fovScale,
+      activeParams.geometry.center[2],
+    ];
+    fresh[1].enabled = count >= 2;
+    fresh[1].center = [
+      activeParams.geometry.center[0],
+      activeParams.geometry.center[1],
+      activeParams.geometry.center[2] - fovScale,
+    ];
+    const next: SequenceParams = { ...activeParams, satBands: fresh };
     set({ activeParams: next });
     syncToExamStore(selectedSequenceId, next);
   },

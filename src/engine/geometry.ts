@@ -1,4 +1,4 @@
-import type { OrientedPlane3D, SliceGeometry, StandardPlane, Vec3 } from '../types/mri';
+import type { OrientedPlane3D, SaturationBand, SliceGeometry, StandardPlane, Vec3 } from '../types/mri';
 import {
   add,
   addScaled,
@@ -699,5 +699,104 @@ export const projectSequenceOntoViewport = (
     oversamplingPolys,
     tiltAngleDeg,
     planeDistanceFromCenterMm: planeDist,
+  };
+};
+
+export interface ProjectedSatBand {
+  id: 1 | 2;
+  mode: 'stripe' | 'in-slab';
+  corners: [Point2D, Point2D, Point2D, Point2D];
+  borderA: Segment2D;
+  borderB: Segment2D;
+  handle: Point2D;
+  rotHandles: [Point2D, Point2D];
+  tangent2D: Point2D;
+  normal2D: Point2D;
+  halfWidth2D: number;
+}
+
+/**
+ * Project a 3D infinite planar spatial saturation band onto a 2D planning viewport plane.
+ */
+export const projectSatBandOntoViewport = (
+  viewportPlane: OrientedPlane3D,
+  band: SaturationBand
+): ProjectedSatBand | null => {
+  if (!band.enabled) return null;
+  const n = normalize(band.normal);
+  const nx = dot(n, viewportPlane.rowDir);
+  const ny = dot(n, viewportPlane.colDir);
+  const s = Math.hypot(nx, ny);
+  const d0 = dot(sub(band.center, viewportPlane.origin), n);
+
+  if (s < 0.14) {
+    if (Math.abs(d0) > band.thicknessMm * 0.5) return null;
+    const hw = viewportPlane.widthMm * 0.5;
+    const hh = viewportPlane.heightMm * 0.5;
+    return {
+      id: band.id,
+      mode: 'in-slab',
+      corners: [
+        { x: -hw, y: -hh },
+        { x: hw, y: -hh },
+        { x: hw, y: hh },
+        { x: -hw, y: hh },
+      ],
+      borderA: { a: { x: -hw, y: -hh }, b: { x: hw, y: -hh } },
+      borderB: { a: { x: -hw, y: hh }, b: { x: hw, y: hh } },
+      handle: { x: 0, y: 0 },
+      rotHandles: [
+        { x: -25, y: 0 },
+        { x: 25, y: 0 },
+      ],
+      tangent2D: { x: 1, y: 0 },
+      normal2D: { x: 0, y: 1 },
+      halfWidth2D: hh,
+    };
+  }
+
+  const m: Point2D = { x: nx / s, y: ny / s };
+  const t: Point2D = { x: -m.y, y: m.x };
+  const un = d0 / s;
+
+  const c2D = worldToViewport2D(viewportPlane, band.center);
+  const rawUt = c2D.x * t.x + c2D.y * t.y;
+  const maxHandleUt = Math.min(viewportPlane.widthMm, viewportPlane.heightMm) * 0.34;
+  const ut = Math.max(-maxHandleUt, Math.min(maxHandleUt, rawUt));
+
+  const handle: Point2D = {
+    x: m.x * un + t.x * ut,
+    y: m.y * un + t.y * ut,
+  };
+
+  const halfW = (band.thicknessMm * 0.5) / s;
+  const span = Math.max(viewportPlane.widthMm, viewportPlane.heightMm) * 1.25;
+
+  const mk = (st: number, sm: number): Point2D => ({
+    x: handle.x + t.x * st + m.x * sm,
+    y: handle.y + t.y * st + m.y * sm,
+  });
+
+  const c0 = mk(-span, -halfW);
+  const c1 = mk(span, -halfW);
+  const c2 = mk(span, halfW);
+  const c3 = mk(-span, halfW);
+
+  const rotDist = Math.max(
+    24,
+    Math.min(58, Math.min(viewportPlane.widthMm, viewportPlane.heightMm) * 0.24)
+  );
+
+  return {
+    id: band.id,
+    mode: 'stripe',
+    corners: [c0, c1, c2, c3],
+    borderA: { a: c0, b: c1 },
+    borderB: { a: c3, b: c2 },
+    handle,
+    rotHandles: [mk(-rotDist, 0), mk(rotDist, 0)],
+    tangent2D: t,
+    normal2D: m,
+    halfWidth2D: halfW,
   };
 };

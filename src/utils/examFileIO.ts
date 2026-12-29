@@ -1,13 +1,15 @@
 import pako from 'pako';
-import type {
-  AcquiredSlice,
-  AcquiredStack,
-  AnatomyId,
-  ProtocolSequence,
-  SequenceParams,
-  SpineScoutType,
-  ViewportState,
-  VolumeId,
+import {
+  normalizeSatBands,
+  snapPhaseOversampling,
+  type AcquiredSlice,
+  type AcquiredStack,
+  type AnatomyId,
+  type ProtocolSequence,
+  type SequenceParams,
+  type SpineScoutType,
+  type ViewportState,
+  type VolumeId,
 } from '../types/mri';
 
 interface SerializedSlice {
@@ -77,7 +79,7 @@ const migrateParams = (raw: Record<string, unknown>): SequenceParams => {
   const tiMs = legacyIrMode === 'none' ? 0 : rawTi;
   const rawMatrix = typeof raw.baseMatrix === 'number' && Number.isFinite(raw.baseMatrix) ? raw.baseMatrix : 256;
   const rawOs = typeof raw.phaseOversampling === 'number' ? raw.phaseOversampling : 0;
-  const phaseOversampling: 0 | 0.5 | 1.0 = rawOs >= 0.75 ? 1.0 : rawOs >= 0.25 ? 0.5 : 0;
+  const phaseOversampling = snapPhaseOversampling(rawOs);
 
   return {
     trMs: typeof raw.trMs === 'number' && Number.isFinite(raw.trMs) ? raw.trMs : 4000,
@@ -92,6 +94,7 @@ const migrateParams = (raw: Record<string, unknown>): SequenceParams => {
     baseMatrix: Math.max(64, Math.min(512, Math.round(rawMatrix))),
     nex: typeof raw.nex === 'number' && Number.isFinite(raw.nex) ? raw.nex : 2,
     phaseOversampling,
+    satBands: normalizeSatBands(raw.satBands as SequenceParams['satBands']),
   };
 };
 

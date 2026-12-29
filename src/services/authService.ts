@@ -1,3 +1,5 @@
+import type { AnatomyId, SequenceParams, SpineScoutType } from '../types/mri';
+
 const DEFAULT_SUPABASE_URL = 'https://ogswdylqrngluqprtdey.supabase.co';
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
   'sb_publishable_1zCNiStexQD2IcHLPwt_jA_UR4wLZSa';
@@ -11,19 +13,54 @@ const supabasePublishableKey =
 
 const AUTH_FUNCTION_URL = `${supabaseBaseUrl}/functions/v1/kspace-auth`;
 
+export type UserRole = 'admin' | 'teacher' | 'student' | 'user';
+
 export interface AuthUser {
   id: string;
   username: string;
-  role: 'admin' | 'user';
+  role: UserRole;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  expiresAt?: string;
 }
 
 export interface ManagedUser {
   id: string;
   username: string;
-  role: 'admin' | 'user';
+  role: UserRole;
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: string | null;
+  expires_at?: string | null;
+  failed_login_attempts?: number;
   must_change_password: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface ProtocolSequencePayload {
+  name: string;
+  params: SequenceParams;
+}
+
+export interface SavedProtocol {
+  id: string;
+  teacher_id: string;
+  name: string;
+  anatomy: AnatomyId;
+  spine_scout: SpineScoutType | null;
+  sequences: ProtocolSequencePayload[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TeacherSummary {
+  id: string;
+  username: string;
+  firstName?: string;
+  lastName?: string;
+  protocolCount: number;
 }
 
 export type LoginResponse =
@@ -43,6 +80,26 @@ export interface ChangePasswordResponse {
   status: 'AUTHENTICATED';
   sessionToken: string;
   user: AuthUser;
+}
+
+export class AuthApiError extends Error {
+  status: number;
+  failedAttempts?: number;
+  showResetPassword?: boolean;
+  hasEmail?: boolean;
+
+  constructor(
+    message: string,
+    status: number,
+    meta?: { failedAttempts?: number; showResetPassword?: boolean; hasEmail?: boolean }
+  ) {
+    super(message);
+    this.name = 'AuthApiError';
+    this.status = status;
+    this.failedAttempts = meta?.failedAttempts;
+    this.showResetPassword = meta?.showResetPassword;
+    this.hasEmail = meta?.hasEmail;
+  }
 }
 
 async function callAuthFunction<T>(payload: Record<string, unknown>): Promise<T> {
@@ -67,7 +124,11 @@ async function callAuthFunction<T>(payload: Record<string, unknown>): Promise<T>
       typeof data.error === 'string' && data.error.trim().length > 0
         ? data.error
         : `Authentication service error (HTTP ${resp.status}).`;
-    throw new Error(message);
+    throw new AuthApiError(message, resp.status, {
+      failedAttempts: typeof data.failedAttempts === 'number' ? data.failedAttempts : undefined,
+      showResetPassword: Boolean(data.showResetPassword),
+      hasEmail: typeof data.hasEmail === 'boolean' ? data.hasEmail : undefined,
+    });
   }
 
   return data as T;
@@ -78,6 +139,12 @@ export const loginRequest = (username: string, password: string) =>
     action: 'login',
     username,
     password,
+  });
+
+export const requestPasswordResetRequest = (username: string) =>
+  callAuthFunction<{ ok: true; emailSent: boolean; message: string }>({
+    action: 'request_password_reset',
+    username,
   });
 
 export const changePasswordRequest = (token: string, newPassword: string) =>
@@ -99,12 +166,21 @@ export const listUsersRequest = (token: string) =>
     token,
   });
 
-export const createUserRequest = (token: string, username: string, tempPassword: string) =>
+export const createUserRequest = (
+  token: string,
+  payload: {
+    username: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    role: 'student' | 'teacher';
+    tempPassword: string;
+  }
+) =>
   callAuthFunction<{ user: ManagedUser }>({
     action: 'create_user',
     token,
-    username,
-    tempPassword,
+    ...payload,
   });
 
 export const resetUserPasswordRequest = (token: string, userId: string, tempPassword: string) =>
@@ -120,4 +196,46 @@ export const deleteUserRequest = (token: string, userId: string) =>
     action: 'delete_user',
     token,
     userId,
+  });
+
+export const listMyProtocolsRequest = (token: string) =>
+  callAuthFunction<{ protocols: SavedProtocol[] }>({
+    action: 'list_my_protocols',
+    token,
+  });
+
+export const saveProtocolRequest = (
+  token: string,
+  payload: {
+    protocolId?: string;
+    name: string;
+    anatomy: AnatomyId;
+    spineScout: SpineScoutType | null;
+    sequences: ProtocolSequencePayload[];
+  }
+) =>
+  callAuthFunction<{ protocol: SavedProtocol }>({
+    action: 'save_protocol',
+    token,
+    ...payload,
+  });
+
+export const deleteProtocolRequest = (token: string, protocolId: string) =>
+  callAuthFunction<{ ok: true }>({
+    action: 'delete_protocol',
+    token,
+    protocolId,
+  });
+
+export const listTeachersRequest = (token: string) =>
+  callAuthFunction<{ teachers: TeacherSummary[] }>({
+    action: 'list_teachers',
+    token,
+  });
+
+export const listTeacherProtocolsRequest = (token: string, teacherId: string) =>
+  callAuthFunction<{ protocols: SavedProtocol[] }>({
+    action: 'list_teacher_protocols',
+    token,
+    teacherId,
   });

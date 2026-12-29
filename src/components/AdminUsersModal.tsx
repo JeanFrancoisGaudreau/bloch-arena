@@ -25,6 +25,20 @@ const generateTempPassword = (): string => {
   return `Ksp-${num}`;
 };
 
+const formatTimeLeft = (expiresAt?: string | null): { label: string; tone: 'ok' | 'warn' | 'expired' } | null => {
+  if (!expiresAt) return null;
+  const diffMs = new Date(expiresAt).getTime() - Date.now();
+  if (diffMs <= 0) return { label: 'Expired', tone: 'expired' };
+  const totalDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  if (totalDays >= 30) {
+    const months = Math.floor(totalDays / 30);
+    const remDays = totalDays % 30;
+    const label = remDays > 0 ? `${months} mo ${remDays} d left` : `${months} mo left`;
+    return { label, tone: 'ok' };
+  }
+  return { label: `${totalDays} d left`, tone: 'warn' };
+};
+
 export function AdminUsersModal() {
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const currentUser = useAuthStore((s) => s.user);
@@ -35,6 +49,10 @@ export function AdminUsersModal() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [newFirstName, setNewFirstName] = useState('');
+  const [newLastName, setNewLastName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newRole, setNewRole] = useState<'student' | 'teacher'>('student');
   const [newUsername, setNewUsername] = useState('');
   const [newTempPassword, setNewTempPassword] = useState(generateTempPassword());
   const [isCreating, setIsCreating] = useState(false);
@@ -67,7 +85,22 @@ export function AdminUsersModal() {
     e.preventDefault();
     if (!sessionToken) return;
 
+    const firstName = newFirstName.trim();
+    const lastName = newLastName.trim();
+    const email = newEmail.trim();
     const trimmed = newUsername.trim();
+    if (!firstName) {
+      setError('First Name is required.');
+      return;
+    }
+    if (!lastName) {
+      setError('Last Name is required.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('Please enter a valid Email Address.');
+      return;
+    }
     if (!trimmed) {
       setError('Please enter a username.');
       return;
@@ -81,11 +114,24 @@ export function AdminUsersModal() {
     setError(null);
     setNotice(null);
     try {
-      const created = await createUserRequest(sessionToken, trimmed, newTempPassword);
+      const created = await createUserRequest(sessionToken, {
+        username: trimmed,
+        firstName,
+        lastName,
+        email,
+        role: newRole,
+        tempPassword: newTempPassword,
+      });
       setNotice(
-        `Created user "${created.user.username}" with temporary password "${newTempPassword}". They will be prompted to choose their own password on first sign-in.`
+        `Created ${newRole} "${created.user.username}" (${firstName} ${lastName}) with temporary password "${newTempPassword}".${
+          newRole === 'student' ? ' Account expires in 10 months.' : ''
+        }`
       );
+      setNewFirstName('');
+      setNewLastName('');
+      setNewEmail('');
       setNewUsername('');
+      setNewRole('student');
       setNewTempPassword(generateTempPassword());
       await loadUsers();
     } catch (err) {
@@ -182,20 +228,95 @@ export function AdminUsersModal() {
               <span>Create New User</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="admin-new-firstname"
+                  className="text-[10.5px] font-mono uppercase text-slate-400"
+                >
+                  First Name *
+                </label>
+                <input
+                  id="admin-new-firstname"
+                  type="text"
+                  required
+                  value={newFirstName}
+                  onChange={(e) => setNewFirstName(e.target.value)}
+                  placeholder="e.g. Alex"
+                  className="px-3 py-2 rounded-lg bg-[#0e1420] border border-[#243247] focus:border-cyan-400 focus:outline-none text-xs text-white placeholder:text-slate-500"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="admin-new-lastname"
+                  className="text-[10.5px] font-mono uppercase text-slate-400"
+                >
+                  Last Name *
+                </label>
+                <input
+                  id="admin-new-lastname"
+                  type="text"
+                  required
+                  value={newLastName}
+                  onChange={(e) => setNewLastName(e.target.value)}
+                  placeholder="e.g. Martin"
+                  className="px-3 py-2 rounded-lg bg-[#0e1420] border border-[#243247] focus:border-cyan-400 focus:outline-none text-xs text-white placeholder:text-slate-500"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="admin-new-role"
+                  className="text-[10.5px] font-mono uppercase text-slate-400"
+                >
+                  Category *
+                </label>
+                <select
+                  id="admin-new-role"
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value === 'teacher' ? 'teacher' : 'student')}
+                  className="px-3 py-2 rounded-lg bg-[#0e1420] border border-[#243247] focus:border-cyan-400 focus:outline-none text-xs text-white"
+                >
+                  <option value="student">Student (10-month expiry)</option>
+                  <option value="teacher">Teacher (Protocols)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-[1.2fr_1fr_1.1fr_auto] gap-2.5 items-end">
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="admin-new-email"
+                  className="text-[10.5px] font-mono uppercase text-slate-400"
+                >
+                  Email Address *
+                </label>
+                <input
+                  id="admin-new-email"
+                  type="email"
+                  required
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="student@college.edu"
+                  className="px-3 py-2 rounded-lg bg-[#0e1420] border border-[#243247] focus:border-cyan-400 focus:outline-none text-xs text-white placeholder:text-slate-500"
+                />
+              </div>
+
               <div className="flex flex-col gap-1">
                 <label
                   htmlFor="admin-new-username"
                   className="text-[10.5px] font-mono uppercase text-slate-400"
                 >
-                  Username
+                  Username *
                 </label>
                 <input
                   id="admin-new-username"
                   type="text"
+                  required
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value)}
-                  placeholder="e.g. student1"
+                  placeholder="e.g. amartin"
                   className="px-3 py-2 rounded-lg bg-[#0e1420] border border-[#243247] focus:border-cyan-400 focus:outline-none text-xs text-white placeholder:text-slate-500"
                 />
               </div>
@@ -205,7 +326,7 @@ export function AdminUsersModal() {
                   htmlFor="admin-new-temp-pass"
                   className="text-[10.5px] font-mono uppercase text-slate-400"
                 >
-                  Temporary Password
+                  Temp Password
                 </label>
                 <div className="flex gap-1.5">
                   <input
@@ -214,15 +335,15 @@ export function AdminUsersModal() {
                     value={newTempPassword}
                     onChange={(e) => setNewTempPassword(e.target.value)}
                     placeholder="Temp password"
-                    className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[#0e1420] border border-[#243247] focus:border-cyan-400 focus:outline-none text-xs font-mono text-white placeholder:text-slate-500"
+                    className="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-[#0e1420] border border-[#243247] focus:border-cyan-400 focus:outline-none text-xs font-mono text-white placeholder:text-slate-500"
                   />
                   <button
                     type="button"
                     onClick={() => setNewTempPassword(generateTempPassword())}
                     title="Generate a random temporary password"
-                    className="px-2.5 py-2 rounded-lg bg-[#111827] hover:bg-[#1a2538] border border-[#263449] text-slate-300 text-[10.5px] font-mono transition-colors shrink-0"
+                    className="px-2 py-2 rounded-lg bg-[#111827] hover:bg-[#1a2538] border border-[#263449] text-slate-300 text-[10px] font-mono transition-colors shrink-0"
                   >
-                    Generate
+                    Gen
                   </button>
                 </div>
               </div>
@@ -241,8 +362,7 @@ export function AdminUsersModal() {
               </button>
             </div>
             <p className="text-[10.5px] text-slate-400">
-              New users must replace their temporary password with their own password on first
-              sign-in.
+              New users must replace their temporary password on first sign-in. Student accounts automatically expire and are removed 10 months after creation.
             </p>
           </form>
 
@@ -289,30 +409,60 @@ export function AdminUsersModal() {
                   {users.map((u) => {
                     const isSelfAdmin = u.role === 'admin' && u.id === currentUser?.id;
                     const isResetOpen = resetTargetId === u.id;
+                    const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+                    const timeLeft = u.role === 'student' ? formatTimeLeft(u.expires_at) : null;
                     return (
                       <div key={u.id} className="px-4 py-3 flex flex-col gap-2.5">
                         <div className="flex items-center justify-between gap-3 flex-wrap">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="text-sm font-mono font-semibold text-white truncate">
-                              {u.username}
-                            </span>
-                            {u.role === 'admin' ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-[10px] font-mono uppercase text-cyan-300">
-                                <Shield className="w-2.5 h-2.5" />
-                                Admin
+                          <div className="flex flex-col gap-0.5 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-mono font-semibold text-white truncate">
+                                {fullName ? `${fullName} (${u.username})` : u.username}
                               </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded bg-slate-800 border border-[#334155] text-[10px] font-mono uppercase text-slate-300">
-                                User
-                              </span>
-                            )}
-                            {u.must_change_password ? (
-                              <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10px] font-mono text-amber-300">
-                                Temporary Password — First Login Pending
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded bg-emerald-500/12 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">
-                                Active
+                              {u.role === 'admin' ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-[10px] font-mono uppercase text-cyan-300">
+                                  <Shield className="w-2.5 h-2.5" />
+                                  Admin
+                                </span>
+                              ) : u.role === 'teacher' ? (
+                                <span className="px-2 py-0.5 rounded bg-violet-500/15 border border-violet-500/40 text-[10px] font-mono uppercase text-violet-300">
+                                  Teacher
+                                </span>
+                              ) : u.role === 'student' ? (
+                                <span className="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/40 text-[10px] font-mono uppercase text-sky-300">
+                                  Student
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded bg-slate-800 border border-[#334155] text-[10px] font-mono uppercase text-slate-300">
+                                  User
+                                </span>
+                              )}
+                              {timeLeft && (
+                                <span
+                                  className={`px-2 py-0.5 rounded border text-[10px] font-mono font-semibold ${
+                                    timeLeft.tone === 'expired'
+                                      ? 'bg-rose-500/20 border-rose-500/50 text-rose-300'
+                                      : timeLeft.tone === 'warn'
+                                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                                      : 'bg-sky-950/50 border-sky-500/35 text-sky-200'
+                                  }`}
+                                >
+                                  Time Left: {timeLeft.label}
+                                </span>
+                              )}
+                              {u.must_change_password ? (
+                                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10px] font-mono text-amber-300">
+                                  Temp Password Pending
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded bg-emerald-500/12 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">
+                                  Active
+                                </span>
+                              )}
+                            </div>
+                            {u.email && (
+                              <span className="text-[11px] font-mono text-slate-400">
+                                {u.email}
                               </span>
                             )}
                           </div>

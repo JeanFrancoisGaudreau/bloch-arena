@@ -1,15 +1,16 @@
-import type {
-  AcquiredSlice,
-  AcquiredStack,
-  AnatomyId,
-  SequenceParams,
-  Vec3,
-  VolumeData,
-  VolumeId,
+import {
+  normalizeSatBands,
+  type AcquiredSlice,
+  type AcquiredStack,
+  type AnatomyId,
+  type SequenceParams,
+  type Vec3,
+  type VolumeData,
+  type VolumeId,
 } from '../types/mri';
-import { getEncodingAxes, getSlicePlane } from './geometry';
+import { getEncodingAxes, getPhaseEncodingDropdownState, getSlicePlane } from './geometry';
 import { computeSequenceKPIs } from './kpis';
-import { addScaled, applyMat4Dir, applyMat4Point } from './vec3';
+import { addScaled, applyMat4Dir, applyMat4Point, dot, normalize, sub } from './vec3';
 
 /** Fast seeded PRNG (Mulberry32) for deterministic noise tests & reproducible scans */
 const mulberry32 = (seed: number): (() => number) => {
@@ -121,6 +122,10 @@ export interface ResliceOptions {
   forceOutH?: number;
 }
 
+/** Baseline acquisition noise amplitude at geomSnr = 1.0 (reduced 50% from 165 to 82.5). */
+export const BASE_NOISE_SIGMA = 82.5;
+export const MAX_NOISE_SIGMA = 1400;
+
 /**
  * Core non-physics 3D MPR oblique reslicer with:
  * - Slab-thickness partial-volume averaging (odd taps up to 9)
@@ -194,11 +199,55 @@ export const resliceStack = (
   ]);
   const enableWrap = !options.disableWrap && !options.isScout;
   const wrapShifts = enableWrap ? [-2, -1, 1, 2] : [];
+  const isSiPhase = getPhaseEncodingDropdownState(geometry).current === 'S - I';
+  const siWrapActive = enableWrap && isSiPhase && params.phaseOversampling < 0.7;
+  const siWrapSeverity = siWrapActive ? (0.7 - params.phaseOversampling) / 0.7 : 0;
+
+  // Precompute 3D spatial pre-saturation band descriptors for fast O(1) inner-loop attenuation
+  const activeSatBands = !options.isScout
+    ? normalizeSatBands(params.satBands)
+        .filter((b) => b.enabled)
+        .map((b) => {
+          const n = normalize(b.normal);
+          const halfThick = b.thicknessMm * 0.5;
+          const edgeMm = Math.min(2.8, Math.max(1.0, b.thicknessMm * 0.1));
+          return {
+            center: b.center,
+            n,
+            halfThick,
+            innerHalf: halfThick - edgeMm,
+            outerHalf: halfThick + edgeMm,
+            invTransition: 1 / Math.max(1e-4, 2 * edgeMm),
+            dCol: stepColMm * dot(geometry.e1, n),
+            dRow: stepRowMm * dot(geometry.e2, n),
+            dNorm: dot(geometry.normal, n),
+            dWrap: wrapPeriodMm * dot(enc.v, n),
+          };
+        })
+    : [];
+
+  const evalSatGainFromDists = (baseDists: number[], extraOffset: number, isWrapShift: boolean, shift: number): number => {
+    let gain = 1;
+    for (let bi = 0; bi < activeSatBands.length; bi++) {
+      const sb = activeSatBands[bi];
+      const d = Math.abs(
+        baseDists[bi] +
+          (isWrapShift ? shift * sb.dWrap : extraOffset * sb.dNorm)
+      );
+      if (d <= sb.innerHalf) {
+        gain *= 0.03;
+      } else if (d < sb.outerHalf) {
+        const t = (d - sb.innerHalf) * sb.invTransition;
+        gain *= 0.03 + 0.97 * (t * t * (3 - 2 * t));
+      }
+    }
+    return gain;
+  };
 
   // Realistic receiver noise sigma driven by geometric SNR (independent of TR/TE/TI weighting)
   // so NEX 1 -> 2 -> 4 -> 8 visibly reduces grain on screen!
   const addNoise = !options.disableNoise && !options.isScout;
-  const noiseSigma = addNoise ? Math.min(2800, 165 / Math.max(0.05, kpis.geomSnr)) : 0;
+  const noiseSigma = addNoise ? Math.min(MAX_NOISE_SIGMA, BASE_NOISE_SIGMA / Math.max(0.05, kpis.geomSnr)) : 0;
   const rng = mulberry32(options.seed ?? Math.floor((Date.now() ^ 0x9e3779b9) >>> 0));
 
   const etlBlurAlpha =
@@ -219,6 +268,9 @@ export const resliceStack = (
       -heightMm * 0.5 + stepRowMm * 0.5
     );
     const baseOriginVox = applyMat4Point(w2v, topLeftWorld);
+    const topLeftBandDists = activeSatBands.map((sb) => dot(sub(topLeftWorld, sb.center), sb.n));
+    const hasSat = activeSatBands.length > 0;
+    const pixDists = new Array<number>(activeSatBands.length);
 
     const tapVoxOffsets: Array<[number, number, number]> = tapOffsetsMm.map((tm) => [
       normalUnitVox[0] * tm,
@@ -237,6 +289,13 @@ export const resliceStack = (
         const py = rowBaseY + c * rowStepVox[1];
         const pz = rowBaseZ + c * rowStepVox[2];
 
+        if (hasSat) {
+          for (let bi = 0; bi < activeSatBands.length; bi++) {
+            const sb = activeSatBands[bi];
+            pixDists[bi] = topLeftBandDists[bi] + r * sb.dRow + c * sb.dCol;
+          }
+        }
+
         let primary = 0;
         for (let ar = 0; ar < aaRow; ar++) {
           const or = aaOffsetsRow[ar];
@@ -249,10 +308,13 @@ export const resliceStack = (
             let tapSum = 0;
             for (let t = 0; t < numTaps; t++) {
               const tv = tapVoxOffsets[t];
-              tapSum += sampleTrilinear(
+              const vSample = sampleTrilinear(
                 data, nx, ny, nz, strideZ,
                 sx + tv[0], sy + tv[1], sz + tv[2]
               );
+              tapSum += hasSat
+                ? vSample * evalSatGainFromDists(pixDists, tapOffsetsMm[t], false, 0)
+                : vSample;
             }
             primary += tapSum * tapWeight * aaWeight;
           }
@@ -267,7 +329,10 @@ export const resliceStack = (
             const wy = py + shift * wrapVecVox[1];
             const wz = pz + shift * wrapVecVox[2];
             if (wx >= 0 && wy >= 0 && wz >= 0 && wx <= nx - 1 && wy <= ny - 1 && wz <= nz - 1) {
-              wrapped += sampleTrilinear(data, nx, ny, nz, strideZ, wx, wy, wz);
+              const wSample = sampleTrilinear(data, nx, ny, nz, strideZ, wx, wy, wz);
+              wrapped += hasSat
+                ? wSample * evalSatGainFromDists(pixDists, 0, true, shift)
+                : wSample;
             }
           }
           if (wrapped > 0) {
@@ -276,6 +341,39 @@ export const resliceStack = (
         }
 
         out[rowIdx + c] = total;
+      }
+    }
+
+    // Conditional S-I phase-encoding wrap-around / foldover artifact when oversampling < 70%
+    if (siWrapActive && siWrapSeverity > 0.01) {
+      const peLen = isColPhase ? outH : outW;
+      const bandPx = Math.max(4, Math.min(Math.floor(peLen * 0.45), Math.round(peLen * 0.34 * siWrapSeverity)));
+      const foldGain = 0.78 * siWrapSeverity;
+      const src = new Float32Array(out);
+
+      if (isColPhase) {
+        // Phase runs vertically (rows 0..outH-1): fold bottom edge onto top & top edge onto bottom
+        for (let d = 0; d < bandPx; d++) {
+          const weight = foldGain * (1 - (d / bandPx) * 0.65);
+          const topRow = d * outW;
+          const botSrcRow = (outH - 1 - d) * outW;
+          const botDstRow = (outH - 1 - d) * outW;
+          const topSrcRow = d * outW;
+          for (let c = 0; c < outW; c++) {
+            out[topRow + c] += src[botSrcRow + c] * weight;
+            out[botDstRow + c] += src[topSrcRow + c] * weight;
+          }
+        }
+      } else {
+        // Phase runs horizontally (cols 0..outW-1): fold right edge onto left & left edge onto right
+        for (let r = 0; r < outH; r++) {
+          const rOff = r * outW;
+          for (let d = 0; d < bandPx; d++) {
+            const weight = foldGain * (1 - (d / bandPx) * 0.65);
+            out[rOff + d] += src[rOff + (outW - 1 - d)] * weight;
+            out[rOff + (outW - 1 - d)] += src[rOff + d] * weight;
+          }
+        }
       }
     }
 
@@ -334,6 +432,7 @@ export const resliceStack = (
     volumeId: options.volumeId,
     paramsSnapshot: {
       ...params,
+      satBands: normalizeSatBands(params.satBands),
       geometry: {
         ...geometry,
         center: [...geometry.center] as Vec3,

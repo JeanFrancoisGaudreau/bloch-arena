@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import {
+  AuthApiError,
   type AuthUser,
+  type UserRole,
   changePasswordRequest,
   loginRequest,
   meRequest,
+  requestPasswordResetRequest,
 } from '../services/authService';
 import { useExamStore } from './useExamStore';
 
@@ -12,7 +15,7 @@ const SESSION_STORAGE_KEY = 'kspace_studio_session_v1';
 interface PendingPasswordChange {
   reason: 'admin_bootstrap' | 'temporary_password';
   username: string;
-  role: 'admin' | 'user';
+  role: UserRole;
   changeToken: string;
 }
 
@@ -23,14 +26,22 @@ interface AuthState {
   pendingPasswordChange: PendingPasswordChange | null;
   isSubmitting: boolean;
   error: string | null;
+  failedAttempts: number;
+  showResetPasswordOption: boolean;
+  resetNotice: string | null;
   showAdminUsersModal: boolean;
+  showTeacherProtocolsModal: boolean;
+  showStudentImportModal: boolean;
 
   restoreSession: () => Promise<void>;
   signIn: (username: string, password: string) => Promise<void>;
+  requestPasswordReset: (username: string) => Promise<void>;
   submitPasswordChange: (newPassword: string) => Promise<void>;
   cancelPasswordChange: () => void;
   signOut: () => void;
   setShowAdminUsersModal: (open: boolean) => void;
+  setShowTeacherProtocolsModal: (open: boolean) => void;
+  setShowStudentImportModal: (open: boolean) => void;
   clearError: () => void;
 }
 
@@ -41,7 +52,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   pendingPasswordChange: null,
   isSubmitting: false,
   error: null,
+  failedAttempts: 0,
+  showResetPasswordOption: false,
+  resetNotice: null,
   showAdminUsersModal: false,
+  showTeacherProtocolsModal: false,
+  showStudentImportModal: false,
 
   restoreSession: async () => {
     let savedToken: string | null = null;
@@ -87,7 +103,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return;
     }
 
-    set({ isSubmitting: true, error: null });
+    set({ isSubmitting: true, error: null, resetNotice: null });
     try {
       const res = await loginRequest(trimmed, password);
       if (res.status === 'CHANGE_PASSWORD_REQUIRED') {
@@ -95,6 +111,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           isSubmitting: false,
           user: null,
           sessionToken: null,
+          failedAttempts: 0,
+          showResetPasswordOption: false,
           pendingPasswordChange: {
             reason: res.reason,
             username: res.user.username,
@@ -116,13 +134,45 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user: res.user,
         sessionToken: res.sessionToken,
         pendingPasswordChange: null,
+        failedAttempts: 0,
+        showResetPasswordOption: false,
         error: null,
+        resetNotice: null,
         showAdminUsersModal: false,
+        showTeacherProtocolsModal: false,
+        showStudentImportModal: false,
+      });
+    } catch (err) {
+      const failedAttempts = err instanceof AuthApiError ? (err.failedAttempts ?? 0) : 0;
+      const showResetPasswordOption = err instanceof AuthApiError ? Boolean(err.showResetPassword) : false;
+      set({
+        isSubmitting: false,
+        failedAttempts,
+        showResetPasswordOption,
+        error: err instanceof Error ? err.message : 'Unable to sign in. Please try again.',
+      });
+    }
+  },
+
+  requestPasswordReset: async (username: string) => {
+    const trimmed = username.trim();
+    if (!trimmed) {
+      set({ error: 'Please enter your username first.' });
+      return;
+    }
+    set({ isSubmitting: true, error: null, resetNotice: null });
+    try {
+      const res = await requestPasswordResetRequest(trimmed);
+      set({
+        isSubmitting: false,
+        resetNotice: res.message,
+        showResetPasswordOption: false,
+        failedAttempts: 0,
       });
     } catch (err) {
       set({
         isSubmitting: false,
-        error: err instanceof Error ? err.message : 'Unable to sign in. Please try again.',
+        error: err instanceof Error ? err.message : 'Failed to request password reset.',
       });
     }
   },
@@ -170,6 +220,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       sessionToken: null,
       pendingPasswordChange: null,
       showAdminUsersModal: false,
+      showTeacherProtocolsModal: false,
+      showStudentImportModal: false,
+      failedAttempts: 0,
+      showResetPasswordOption: false,
+      resetNotice: null,
       error: null,
       isSubmitting: false,
     });
@@ -177,5 +232,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setShowAdminUsersModal: (open: boolean) => set({ showAdminUsersModal: open }),
-  clearError: () => set({ error: null }),
+  setShowTeacherProtocolsModal: (open: boolean) => set({ showTeacherProtocolsModal: open }),
+  setShowStudentImportModal: (open: boolean) => set({ showStudentImportModal: open }),
+  clearError: () => set({ error: null, resetNotice: null }),
 }));

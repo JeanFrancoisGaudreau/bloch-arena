@@ -4,10 +4,13 @@ import type { Point2D } from '../engine/geometry';
 import {
   getPlaneEdgeLabels,
   intersectTwoPlanesClipped,
+  projectSatBandOntoViewport,
   projectSequenceOntoViewport,
   rotateGeometryAroundAxis,
+  viewport2DToWorld,
 } from '../engine/geometry';
-import { addScaled, normalize } from '../engine/vec3';
+import { normalizeSatBands } from '../types/mri';
+import { add, addScaled, normalize, rodriguesRotate, sub } from '../engine/vec3';
 import { useExamStore } from '../store/useExamStore';
 import { usePlanningStore } from '../store/usePlanningStore';
 import {
@@ -19,6 +22,15 @@ import {
 type DragMode =
   | { kind: 'translate'; startClientX: number; startClientY: number; startCenter: [number, number, number] }
   | { kind: 'rotate'; startAngleRad: number; startGeom: ReturnType<typeof usePlanningStore.getState>['activeParams']['geometry'] }
+  | { kind: 'sat-translate'; bandId: 1 | 2; startClientX: number; startClientY: number; startCenter: [number, number, number] }
+  | {
+      kind: 'sat-rotate';
+      bandId: 1 | 2;
+      startAngleRad: number;
+      startNormal: [number, number, number];
+      startCenter: [number, number, number];
+      pivotWorld: [number, number, number];
+    }
   | { kind: 'pan'; startClientX: number; startClientY: number; startPanX: number; startPanY: number }
   | { kind: 'wl'; startClientX: number; startClientY: number; startW: number; startL: number };
 
@@ -32,7 +44,7 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
   const [isDragOver, setIsDragOver] = useState(false);
   const [isHoveringBoxLine, setIsHoveringBoxLine] = useState(false);
   const [panTool, setPanTool] = useState(false);
-  const [showInfo, setShowInfo] = useState(false);
+  const [showInfo, setShowInfo] = useState(true);
   const dragRef = useRef<DragMode | null>(null);
 
   const vp = usePlanningStore((s) => s.viewports[viewportId]);
@@ -51,10 +63,18 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
   const assignStackToViewport = usePlanningStore((s) => s.assignStackToViewport);
   const setGeometryDirect = usePlanningStore((s) => s.setGeometryDirect);
   const updateGeometry = usePlanningStore((s) => s.updateGeometry);
+  const updateSatBand = usePlanningStore((s) => s.updateSatBand);
   const setActiveAngleHint = usePlanningStore((s) => s.setActiveAngleHint);
 
   const acquiredStacks = useExamStore((s) => s.acquiredStacks);
   const sequences = useExamStore((s) => s.sequences);
+  const activeVolumeId = useExamStore((s) => s.activeVolumeId);
+  const examStarted = useExamStore((s) => s.examStarted);
+
+  // Reset viewport info overlay to enabled (true) whenever a new exam/region loads
+  useEffect(() => {
+    if (examStarted) setShowInfo(true);
+  }, [examStarted, activeVolumeId]);
 
   const stack = acquiredStacks[vp.sourceStackId] ?? null;
   const currentSlice = stack ? stack.slices[Math.min(vp.sliceIndex, stack.slices.length - 1)] : null;
@@ -139,6 +159,24 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
       redSeq.params.geometry,
       redSeq.params.phaseOversampling
     );
+  }, [currentSlice, redSeq]);
+
+  // Editable 3D Spatial Saturation Bands (1 or 2 bands)
+  const satOverlays = useMemo(() => {
+    if (!currentSlice || !canPlan) return [];
+    const bands = normalizeSatBands(activeParams.satBands);
+    return bands
+      .map((b) => ({ band: b, proj: projectSatBandOntoViewport(currentSlice.plane, b) }))
+      .filter((x): x is { band: (typeof bands)[number]; proj: NonNullable<ReturnType<typeof projectSatBandOntoViewport>> } => x.proj !== null);
+  }, [currentSlice, canPlan, activeParams.satBands]);
+
+  // Read-only Red Spatial Saturation Bands (when inspecting a completed sequence)
+  const redSatOverlays = useMemo(() => {
+    if (!currentSlice || !redSeq) return [];
+    const bands = normalizeSatBands(redSeq.params.satBands);
+    return bands
+      .map((b) => ({ band: b, proj: projectSatBandOntoViewport(currentSlice.plane, b) }))
+      .filter((x): x is { band: (typeof bands)[number]; proj: NonNullable<ReturnType<typeof projectSatBandOntoViewport>> } => x.proj !== null);
   }, [currentSlice, redSeq]);
 
   const stackOptions = useMemo(() => {
@@ -230,6 +268,36 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
       setActiveAngleHint({ viewportId, angleDeg: Math.round(((deltaAngle * 180) / Math.PI) * 10) / 10 });
       return;
     }
+    if (d.kind === 'sat-translate') {
+      const dxMm = (e.clientX - d.startClientX) / tf.pxPerMm;
+      const dyMm = (e.clientY - d.startClientY) / tf.pxPerMm;
+      const nextCenter = addScaled(
+        addScaled(d.startCenter, currentSlice.plane.rowDir, dxMm),
+        currentSlice.plane.colDir,
+        dyMm
+      );
+      updateSatBand(d.bandId, { center: nextCenter });
+      return;
+    }
+    if (d.kind === 'sat-rotate') {
+      const loc = getLocalPos(e);
+      const pivotPx = toScreen({
+        x: (d.pivotWorld[0] - currentSlice.plane.origin[0]) * currentSlice.plane.rowDir[0] +
+           (d.pivotWorld[1] - currentSlice.plane.origin[1]) * currentSlice.plane.rowDir[1] +
+           (d.pivotWorld[2] - currentSlice.plane.origin[2]) * currentSlice.plane.rowDir[2],
+        y: (d.pivotWorld[0] - currentSlice.plane.origin[0]) * currentSlice.plane.colDir[0] +
+           (d.pivotWorld[1] - currentSlice.plane.origin[1]) * currentSlice.plane.colDir[1] +
+           (d.pivotWorld[2] - currentSlice.plane.origin[2]) * currentSlice.plane.colDir[2],
+      });
+      const curAngle = Math.atan2(loc.y - pivotPx.y, loc.x - pivotPx.x);
+      const deltaAngle = curAngle - d.startAngleRad;
+      const axis = normalize(currentSlice.plane.normal);
+      const nextNormal = normalize(rodriguesRotate(d.startNormal, axis, deltaAngle));
+      const nextCenter = add(d.pivotWorld, rodriguesRotate(sub(d.startCenter, d.pivotWorld), axis, deltaAngle));
+      updateSatBand(d.bandId, { normal: nextNormal, center: nextCenter });
+      setActiveAngleHint({ viewportId, angleDeg: Math.round(((deltaAngle * 180) / Math.PI) * 10) / 10 });
+      return;
+    }
   };
 
   const endDrag = () => {
@@ -251,7 +319,16 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
   };
 
   const buildBottomPeIndicator = (ov: NonNullable<typeof overlay>, pts: Array<{ x: number; y: number }>, cPx: { x: number; y: number }) => {
-    if (ov.peProjectionStrength <= 0.22 || pts.length !== 4) return null;
+    if (pts.length !== 4) return null;
+    // Contextual PE arrows: only show where phase encoding actively applies in this viewport plane.
+    // - Always relevant on en-face planes (PE lies in-plane).
+    // - On through-plane viewports, only show when PE lies substantially in-plane AND runs along
+    //   the displayed slice edge (boxAxisU) rather than perpendicular into the screen or along slice normal.
+    if (ov.peProjectionStrength < 0.55) return null;
+    if (ov.mode === 'through-plane') {
+      const peAlongBoxU = Math.abs(ov.peDir2D.x * ov.boxAxisU.x + ov.peDir2D.y * ov.boxAxisU.y);
+      if (peAlongBoxU < 0.55) return null;
+    }
     let bestMid = { x: 0, y: -Infinity };
     for (let i = 0; i < 4; i++) {
       const a = pts[i];
@@ -392,6 +469,13 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
       <div
         ref={containerRef}
         onContextMenu={(e) => e.preventDefault()}
+        onDoubleClick={(e) => {
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            updateViewport(viewportId, { zoom: 1, panX: 0, panY: 0 });
+          }
+        }}
         onPointerDown={(e) => {
           if (!currentSlice) return;
           if (e.button === 1 || e.button === 2 || panTool) {
@@ -453,22 +537,192 @@ export function PlanningViewport({ viewportId }: { viewportId: 0 | 1 | 2 }) {
             <marker id={redArrowId} markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto-start-reverse">
               <polygon points="0 0, 6 3, 0 6" fill="#f87171" />
             </marker>
+            <pattern id={`sat-hatch-1-${viewportId}`} width="10" height="10" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+              <rect width="10" height="10" fill="rgba(168, 85, 247, 0.14)" />
+              <line x1="0" y1="0" x2="0" y2="10" stroke="#c084fc" strokeWidth="2.4" strokeOpacity="0.62" />
+            </pattern>
+            <pattern id={`sat-hatch-2-${viewportId}`} width="10" height="10" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse">
+              <rect width="10" height="10" fill="rgba(232, 121, 249, 0.14)" />
+              <line x1="0" y1="0" x2="0" y2="10" stroke="#e879f9" strokeWidth="2.4" strokeOpacity="0.62" />
+            </pattern>
+            <pattern id={`sat-hatch-red-${viewportId}`} width="10" height="10" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+              <rect width="10" height="10" fill="rgba(239, 68, 68, 0.14)" />
+              <line x1="0" y1="0" x2="0" y2="10" stroke="#f87171" strokeWidth="2.2" strokeOpacity="0.58" />
+            </pattern>
           </defs>
 
           {crossRefLines.map((ln) => (
-            <line
-              key={ln.id}
-              x1={ln.a.x}
-              y1={ln.a.y}
-              x2={ln.b.x}
-              y2={ln.b.y}
-              stroke={ln.color}
-              strokeWidth={1.1}
-              strokeDasharray="4 4"
-              opacity={0.68}
-              className="pointer-events-none"
-            />
+            <g key={ln.id} className="pointer-events-none">
+              <line
+                x1={ln.a.x}
+                y1={ln.a.y}
+                x2={ln.b.x}
+                y2={ln.b.y}
+                stroke="#05070c"
+                strokeWidth={3.2}
+                strokeDasharray="6 4"
+                opacity={0.65}
+              />
+              <line
+                x1={ln.a.x}
+                y1={ln.a.y}
+                x2={ln.b.x}
+                y2={ln.b.y}
+                stroke={ln.color}
+                strokeWidth={1.85}
+                strokeDasharray="6 4"
+                opacity={0.95}
+              />
+            </g>
           ))}
+
+          {/* Read-Only Red Spatial Saturation Bands for Double-Clicked Completed Sequence */}
+          {redSatOverlays.map(({ band, proj }) => {
+            const polyStr = proj.corners.map(toScreen).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+            const bA1 = toScreen(proj.borderA.a);
+            const bA2 = toScreen(proj.borderA.b);
+            const bB1 = toScreen(proj.borderB.a);
+            const bB2 = toScreen(proj.borderB.b);
+            const hPx = toScreen(proj.handle);
+            return (
+              <g key={`red-sat-${band.id}`} className="pointer-events-none" opacity={0.9}>
+                <polygon points={polyStr} fill={`url(#sat-hatch-red-${viewportId})`} />
+                <line x1={bA1.x} y1={bA1.y} x2={bA2.x} y2={bA2.y} stroke="#f87171" strokeWidth={1.5} strokeDasharray="5 3" />
+                <line x1={bB1.x} y1={bB1.y} x2={bB2.x} y2={bB2.y} stroke="#f87171" strokeWidth={1.5} strokeDasharray="5 3" />
+                <rect x={hPx.x - 18} y={hPx.y - 8} width={36} height={16} rx={4} fill="#18080a" stroke="#f87171" strokeWidth={1.1} />
+                <text x={hPx.x} y={hPx.y + 3.2} fill="#fca5a5" fontSize="8.5" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+                  SAT {band.id}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Interactive 3D Spatial Saturation Bands (1 or 2 Bands) */}
+          {satOverlays.map(({ band, proj }) => {
+            const strokeColor = band.id === 1 ? '#c084fc' : '#e879f9';
+            const fillUrl = `url(#sat-hatch-${band.id}-${viewportId})`;
+            const polyStr = proj.corners.map(toScreen).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+            const bA1 = toScreen(proj.borderA.a);
+            const bA2 = toScreen(proj.borderA.b);
+            const bB1 = toScreen(proj.borderB.a);
+            const bB2 = toScreen(proj.borderB.b);
+            const hPx = toScreen(proj.handle);
+            const r0Px = toScreen(proj.rotHandles[0]);
+            const r1Px = toScreen(proj.rotHandles[1]);
+
+            return (
+              <g key={`sat-${band.id}`} data-testid={`sat-band-overlay-${band.id}-${viewportId}`}>
+                <polygon
+                  points={polyStr}
+                  fill={fillUrl}
+                  className={proj.mode === 'stripe' ? 'cursor-move' : 'pointer-events-none'}
+                  onPointerDown={
+                    proj.mode === 'stripe'
+                      ? (e) =>
+                          beginDrag(e, {
+                            kind: 'sat-translate',
+                            bandId: band.id,
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            startCenter: [...band.center] as [number, number, number],
+                          })
+                      : undefined
+                  }
+                />
+                <line
+                  x1={bA1.x}
+                  y1={bA1.y}
+                  x2={bA2.x}
+                  y2={bA2.y}
+                  stroke={strokeColor}
+                  strokeWidth={1.7}
+                  strokeDasharray="6 3"
+                  className="pointer-events-none"
+                />
+                <line
+                  x1={bB1.x}
+                  y1={bB1.y}
+                  x2={bB2.x}
+                  y2={bB2.y}
+                  stroke={strokeColor}
+                  strokeWidth={1.7}
+                  strokeDasharray="6 3"
+                  className="pointer-events-none"
+                />
+
+                {proj.mode === 'stripe' && (
+                  <>
+                    {/* Center Translate Handle + SAT Badge */}
+                    <g
+                      className="cursor-move"
+                      onPointerDown={(e) =>
+                        beginDrag(e, {
+                          kind: 'sat-translate',
+                          bandId: band.id,
+                          startClientX: e.clientX,
+                          startClientY: e.clientY,
+                          startCenter: [...band.center] as [number, number, number],
+                        })
+                      }
+                    >
+                      <rect
+                        x={hPx.x - 19}
+                        y={hPx.y - 8.5}
+                        width={38}
+                        height={17}
+                        rx={4}
+                        fill="#130b20"
+                        stroke={strokeColor}
+                        strokeWidth={1.3}
+                      />
+                      <text
+                        x={hPx.x}
+                        y={hPx.y + 3.2}
+                        fill={strokeColor}
+                        fontSize="8.5"
+                        fontFamily="monospace"
+                        fontWeight="bold"
+                        textAnchor="middle"
+                      >
+                        SAT {band.id}
+                      </text>
+                    </g>
+
+                    {/* Rotation Handles along the Sat Band Centerline */}
+                    {[r0Px, r1Px].map((rp, rIdx) => (
+                      <g
+                        key={`sat-rot-${band.id}-${rIdx}`}
+                        style={{ cursor: ROTATE_CURSOR }}
+                        onPointerDown={(e) => {
+                          if (!currentSlice) return;
+                          const loc = getLocalPos(e);
+                          const pivotWorld = viewport2DToWorld(currentSlice.plane, proj.handle);
+                          beginDrag(e, {
+                            kind: 'sat-rotate',
+                            bandId: band.id,
+                            startAngleRad: Math.atan2(loc.y - hPx.y, loc.x - hPx.x),
+                            startNormal: [...band.normal] as [number, number, number],
+                            startCenter: [...band.center] as [number, number, number],
+                            pivotWorld,
+                          });
+                        }}
+                      >
+                        <circle cx={rp.x} cy={rp.y} r={10} fill="transparent" />
+                        <circle cx={rp.x} cy={rp.y} r={5.8} fill="#130b20" stroke={strokeColor} strokeWidth={1.3} />
+                        <path
+                          d={`M ${(rp.x + 2.7).toFixed(1)} ${(rp.y - 1.0).toFixed(1)} A 3.0 3.0 0 1 0 ${(rp.x + 1.5).toFixed(1)} ${(rp.y + 2.5).toFixed(1)}`}
+                          fill="none"
+                          stroke={strokeColor}
+                          strokeWidth={1.1}
+                          strokeLinecap="round"
+                        />
+                      </g>
+                    ))}
+                  </>
+                )}
+              </g>
+            );
+          })}
 
           {/* Red Read-Only Planning Box for Double-Clicked Completed Sequence */}
           {redOverlay && (
