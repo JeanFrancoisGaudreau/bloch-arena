@@ -2,23 +2,23 @@
   "id": "shoulder",
   "label": "Shoulder",
   "dims": [
-    188,
-    188,
-    114
+    224,
+    224,
+    228
   ],
   "spacingMm": [
-    0.851,
-    0.851,
-    0.853
+    0.8,
+    0.8,
+    0.8
   ],
   "extentMm": [
-    160.0,
-    160.0,
-    97.2
+    179.2,
+    179.2,
+    182.4
   ],
-  "defaultFovMm": 160,
-  "defaultFovReadMm": 160,
-  "defaultFovPhaseMm": 160,
+  "defaultFovMm": 175,
+  "defaultFovReadMm": 175,
+  "defaultFovPhaseMm": 175,
   "contrasts": [
     "T1",
     "T2",
@@ -32,28 +32,28 @@
     "STIR": "/volumes/shoulder/stir.nii.gz"
   },
   "sizesMb": {
-    "T1": 5.37,
-    "T2": 4.86,
-    "PD": 5.39,
-    "STIR": 4.97
+    "T1": 8.35,
+    "T2": 8.42,
+    "PD": 8.88,
+    "STIR": 9.13
   },
   "defaultWindowLevel": {
     "T1": {
-      "window": 4027,
-      "level": 2057
+      "window": 3637,
+      "level": 1874
     },
     "T2": {
-      "window": 3399,
-      "level": 1736
+      "window": 3582,
+      "level": 1874
     },
     "PD": {
-      "window": 3666,
+      "window": 3611,
       "level": 1910
     },
     "STIR": {
-      "window": 1974,
-      "level": 1035
+      "window": 3646,
+      "level": 1906
     }
   },
-  "sourceAttribution": "TotalSegmentator MRI (Zenodo 14710732, s0452) 1.5T clinical T1 SE shoulder resampled to 0.85 mm isotropic"
+  "sourceAttribution": "Single-patient 5-series clinical Siemens left-shoulder MRI (yanni-ma/MRI-shoulder: Cor T1 TSE + Cor PD FS + 3D Ax T1 FLASH + Ax PD FS + Sag PD FS) fused at 0.80 mm isotropic"
 }
