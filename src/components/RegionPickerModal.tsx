@@ -97,16 +97,11 @@ export function RegionPickerModal() {
     <div className="fixed inset-0 z-50 bg-[#06090f]/94 backdrop-blur-md flex items-center justify-center p-6">
       <div className="w-full max-w-[820px] bg-[#0e1420] border border-[#243247] rounded-2xl shadow-2xl p-8 flex flex-col items-center gap-6">
         {/* Brand Header */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center justify-center">
           <img
-            src={assetUrl('kspace-studio-icon.png')}
-            alt="K-Space Studio icon"
-            className="w-16 h-16 rounded-2xl object-contain drop-shadow-lg"
-          />
-          <img
-            src={assetUrl('kspace-studio-wordmark.png')}
-            alt="K-Space Studio"
-            className="h-14 w-auto object-contain drop-shadow"
+            src={assetUrl('bloch-arena-logo.png')}
+            alt="Bloch Arena"
+            className="h-16 w-auto object-contain drop-shadow-lg"
           />
         </div>
 

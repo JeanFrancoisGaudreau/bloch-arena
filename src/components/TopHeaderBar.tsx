@@ -37,18 +37,13 @@ export function TopHeaderBar() {
   return (
     <>
       <header className="h-[52px] shrink-0 bg-[#0d121d] border-b border-[#1f2937] px-3 flex items-center justify-between gap-3 z-20">
-        {/* Left: Custom Icon + Custom Wordmark Graphic ONLY */}
+        {/* Left: Bloch Arena Logo */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center shrink-0">
             <img
-              src={assetUrl('kspace-studio-icon.png')}
-              alt="K-Space Studio icon"
-              className="w-9 h-9 rounded-lg object-contain shrink-0 drop-shadow"
-            />
-            <img
-              src={assetUrl('kspace-studio-wordmark.png')}
-              alt="K-Space Studio"
-              className="h-9 w-auto object-contain shrink-0 drop-shadow"
+              src={assetUrl('bloch-arena-logo.png')}
+              alt="Bloch Arena"
+              className="h-8 w-auto object-contain shrink-0 drop-shadow"
             />
           </div>
 

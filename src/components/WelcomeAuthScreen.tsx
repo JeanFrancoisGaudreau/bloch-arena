@@ -63,20 +63,13 @@ export function WelcomeAuthScreen() {
       }}
     >
       <div className="w-full max-w-[440px] flex flex-col items-center gap-7">
-        {/* Centered K-Space Studio Brand Header + BETA Badge */}
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex items-center justify-center gap-3.5">
-            <img
-              src={assetUrl('kspace-studio-icon.png')}
-              alt="K-Space Studio icon"
-              className="w-16 h-16 rounded-2xl object-contain drop-shadow-xl select-none"
-            />
-            <img
-              src={assetUrl('kspace-studio-wordmark.png')}
-              alt="K-Space Studio"
-              className="h-14 w-auto object-contain drop-shadow-lg select-none"
-            />
-          </div>
+        {/* Centered Bloch Arena Brand Header + BETA Badge */}
+        <div className="flex flex-col items-center gap-3.5">
+          <img
+            src={assetUrl('bloch-arena-logo.png')}
+            alt="Bloch Arena"
+            className="h-24 w-auto object-contain drop-shadow-xl select-none"
+          />
           <span className="px-4 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/45 text-cyan-300 text-[11px] font-mono font-bold uppercase tracking-[0.34em] shadow-sm select-none">
             BETA
           </span>
@@ -207,7 +200,7 @@ export function WelcomeAuthScreen() {
                   {pendingPasswordChange.reason === 'admin_bootstrap' ? (
                     <>
                       Welcome, <span className="font-mono text-cyan-300">admin</span>! Please set
-                      your administrator password to secure K-Space Studio and continue.
+                      your administrator password to secure Bloch Arena and continue.
                     </>
                   ) : (
                     <>
